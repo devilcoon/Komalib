@@ -1,0 +1,83 @@
+package com.example.data.preferences
+
+import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.preferencesDataStore
+import com.example.data.model.AppThemeMode
+import com.example.data.model.ReaderMode
+import com.example.data.model.ReadingDirection
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
+
+private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "komalib_settings")
+
+data class UserSettings(
+    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val defaultReaderMode: ReaderMode = ReaderMode.VERTICAL_STRIP,
+    val defaultReadingDirection: ReadingDirection = ReadingDirection.LTR,
+    val storageFolderUri: String? = null,
+    val storageFolderName: String? = null
+)
+
+class SettingsRepository(private val context: Context) {
+    private object Keys {
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DEFAULT_READER_MODE = stringPreferencesKey("default_reader_mode")
+        val DEFAULT_READING_DIRECTION = stringPreferencesKey("default_reading_direction")
+        val STORAGE_FOLDER_URI = stringPreferencesKey("storage_folder_uri")
+        val STORAGE_FOLDER_NAME = stringPreferencesKey("storage_folder_name")
+    }
+
+    val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
+        val theme = prefs[Keys.THEME_MODE]?.let { name ->
+            AppThemeMode.entries.firstOrNull { it.name == name }
+        } ?: AppThemeMode.DARK
+
+        val readerMode = prefs[Keys.DEFAULT_READER_MODE]?.let { name ->
+            ReaderMode.entries.firstOrNull { it.name == name }
+        } ?: ReaderMode.VERTICAL_STRIP
+
+        val direction = prefs[Keys.DEFAULT_READING_DIRECTION]?.let { name ->
+            ReadingDirection.entries.firstOrNull { it.name == name }
+        } ?: ReadingDirection.LTR
+
+        UserSettings(
+            themeMode = theme,
+            defaultReaderMode = readerMode,
+            defaultReadingDirection = direction,
+            storageFolderUri = prefs[Keys.STORAGE_FOLDER_URI],
+            storageFolderName = prefs[Keys.STORAGE_FOLDER_NAME]
+        )
+    }
+
+    suspend fun setThemeMode(mode: AppThemeMode) {
+        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setDefaultReaderMode(mode: ReaderMode) {
+        context.dataStore.edit { it[Keys.DEFAULT_READER_MODE] = mode.name }
+    }
+
+    suspend fun setDefaultReadingDirection(direction: ReadingDirection) {
+        context.dataStore.edit { it[Keys.DEFAULT_READING_DIRECTION] = direction.name }
+    }
+
+    suspend fun setStorageFolder(uri: String?, displayName: String?) {
+        context.dataStore.edit { prefs ->
+            if (uri == null) {
+                prefs.remove(Keys.STORAGE_FOLDER_URI)
+                prefs.remove(Keys.STORAGE_FOLDER_NAME)
+            } else {
+                prefs[Keys.STORAGE_FOLDER_URI] = uri
+                if (displayName != null) {
+                    prefs[Keys.STORAGE_FOLDER_NAME] = displayName
+                } else {
+                    prefs.remove(Keys.STORAGE_FOLDER_NAME)
+                }
+            }
+        }
+    }
+}

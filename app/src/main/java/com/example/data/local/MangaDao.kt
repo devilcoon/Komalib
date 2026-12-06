@@ -1,0 +1,101 @@
+package com.example.data.local
+
+import androidx.room.Dao
+import androidx.room.Embedded
+import androidx.room.Insert
+import androidx.room.OnConflictStrategy
+import androidx.room.Query
+import androidx.room.Relation
+import androidx.room.Transaction
+import androidx.room.Update
+import com.example.data.model.ReadingStatus
+import kotlinx.coroutines.flow.Flow
+
+data class MangaTitleWithChapters(
+    @Embedded val title: MangaTitleEntity,
+    @Relation(
+        parentColumn = "id",
+        entityColumn = "titleId"
+    )
+    val chapters: List<ChapterEntity>
+)
+
+@Dao
+interface MangaDao {
+    @Transaction
+    @Query("SELECT * FROM manga_titles ORDER BY addedAt DESC")
+    fun observeAllTitlesWithChapters(): Flow<List<MangaTitleWithChapters>>
+
+    @Transaction
+    @Query("SELECT * FROM manga_titles WHERE id = :titleId")
+    fun observeTitleWithChapters(titleId: Long): Flow<MangaTitleWithChapters?>
+
+    @Query("SELECT * FROM manga_titles ORDER BY addedAt DESC")
+    fun observeAllTitles(): Flow<List<MangaTitleEntity>>
+
+    @Query("SELECT * FROM manga_titles WHERE id = :titleId")
+    suspend fun getTitleById(titleId: Long): MangaTitleEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertTitle(title: MangaTitleEntity): Long
+
+    @Update
+    suspend fun updateTitle(title: MangaTitleEntity)
+
+    @Query("DELETE FROM manga_titles WHERE id = :titleId")
+    suspend fun deleteTitleById(titleId: Long)
+
+    @Query(
+        "UPDATE manga_titles SET status = :status WHERE id = :titleId"
+    )
+    suspend fun updateTitleStatus(titleId: Long, status: ReadingStatus)
+
+    @Query(
+        "UPDATE manga_titles SET lastReadChapterId = :chapterId, lastReadAt = :timestamp WHERE id = :titleId"
+    )
+    suspend fun updateLastReadChapter(titleId: Long, chapterId: Long, timestamp: Long)
+
+    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY chapterNumber ASC, addedAt ASC")
+    fun observeChaptersForTitle(titleId: Long): Flow<List<ChapterEntity>>
+
+    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY chapterNumber ASC, addedAt ASC")
+    suspend fun getChaptersForTitle(titleId: Long): List<ChapterEntity>
+
+    @Query("SELECT * FROM chapters WHERE id = :chapterId")
+    suspend fun getChapterById(chapterId: Long): ChapterEntity?
+
+    @Query("SELECT * FROM chapters WHERE id = :chapterId")
+    fun observeChapterById(chapterId: Long): Flow<ChapterEntity?>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertChapter(chapter: ChapterEntity): Long
+
+    @Query("UPDATE chapters SET lastReadPage = :page, isRead = :isRead WHERE id = :chapterId")
+    suspend fun updateChapterProgress(chapterId: Long, page: Int, isRead: Boolean)
+
+    @Query("UPDATE chapters SET isRead = :isRead WHERE id = :chapterId")
+    suspend fun setChapterRead(chapterId: Long, isRead: Boolean)
+
+    @Query("DELETE FROM chapters WHERE id = :chapterId")
+    suspend fun deleteChapterById(chapterId: Long)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPages(pages: List<ChapterPageEntity>)
+
+    @Query("SELECT * FROM chapter_pages WHERE chapterId = :chapterId ORDER BY pageIndex ASC")
+    fun observePagesForChapter(chapterId: Long): Flow<List<ChapterPageEntity>>
+
+    @Query("SELECT * FROM chapter_pages WHERE chapterId = :chapterId ORDER BY pageIndex ASC")
+    suspend fun getPagesForChapter(chapterId: Long): List<ChapterPageEntity>
+
+    @Transaction
+    suspend fun insertChapterWithPages(
+        chapter: ChapterEntity,
+        pages: List<ChapterPageEntity>
+    ): Long {
+        val chapterId = insertChapter(chapter)
+        val withFk = pages.map { it.copy(chapterId = chapterId) }
+        insertPages(withFk)
+        return chapterId
+    }
+}

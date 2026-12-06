@@ -1,0 +1,92 @@
+<resources>
+    <string name="app_name">KomaLib</string>
+
+    <!-- Navigation -->
+    <string name="nav_library">Библиотека</string>
+    <string name="nav_settings">Настройки</string>
+
+    <!-- Library Screen -->
+    <string name="library_title">Библиотека</string>
+    <string name="search_placeholder">Поиск по названию…</string>
+    <string name="clear_search">Очистить поиск</string>
+    <string name="filter_all">Все</string>
+    <string name="status_reading">Читаю</string>
+    <string name="status_completed">Прочитано</string>
+    <string name="status_planned">В планах</string>
+    <string name="status_dropped">Брошено</string>
+    <string name="sort_title">Сортировка</string>
+    <string name="sort_date_desc">Сначала новые</string>
+    <string name="sort_date_asc">Сначала старые</string>
+    <string name="sort_title_asc">Название (А–Я)</string>
+    <string name="sort_title_desc">Название (Я–А)</string>
+    <string name="empty_library_title">Библиотека пока пуста</string>
+    <string name="empty_library_subtitle">Импортируйте CBZ/ZIP-архив или папку с картинками, чтобы начать чтение</string>
+    <string name="empty_filter_title">Ничего не найдено</string>
+    <string name="empty_filter_subtitle">Попробуйте изменить запрос поиска или фильтр статуса</string>
+    <string name="import_fab_cd">Импортировать мангу или главу</string>
+    <string name="import_action">Добавить</string>
+    <string name="import_sheet_title">Импорт локальных файлов</string>
+    <string name="import_cbz_zip">Выбрать CBZ / ZIP архив</string>
+    <string name="import_cbz_zip_desc">Архив станет главой, 1-я страница — обложкой</string>
+    <string name="import_folder">Выбрать папку с картинками</string>
+    <string name="import_folder_desc">Папка станет главой с естественной сортировкой</string>
+    <string name="chapters_count_fmt">%1$d гл.</string>
+
+    <!-- Import Dialog -->
+    <string name="import_dialog_title">Параметры импорта</string>
+    <string name="import_mode_new_title">Новый тайтл</string>
+    <string name="import_mode_existing_title">В существующий тайтл</string>
+    <string name="field_title_name">Название тайтла</string>
+    <string name="field_chapter_name">Название главы</string>
+    <string name="field_genres">Жанры (через запятую)</string>
+    <string name="field_description">Описание</string>
+    <string name="field_status">Статус</string>
+    <string name="select_existing_title">Выберите тайтл</string>
+    <string name="found_pages_fmt">Найдено страниц: %1$d</string>
+    <string name="btn_import">Импортировать</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="btn_save">Сохранить</string>
+    <string name="btn_delete">Удалить</string>
+
+    <!-- Title Detail Screen -->
+    <string name="back_cd">Назад</string>
+    <string name="edit_title_cd">Редактировать тайтл</string>
+    <string name="delete_title_cd">Удалить тайтл</string>
+    <string name="continue_reading">Продолжить чтение</string>
+    <string name="start_reading">Начать чтение</string>
+    <string name="chapters_header">Главы</string>
+    <string name="add_chapter">Добавить главу</string>
+    <string name="no_description">Описание не добавлено</string>
+    <string name="chapter_pages_fmt">%1$d стр.</string>
+    <string name="chapter_progress_fmt">Стр. %1$d из %2$d</string>
+    <string name="mark_read_cd">Отметить как прочитанную</string>
+    <string name="mark_unread_cd">Снять отметку прочтения</string>
+    <string name="delete_title_confirm_title">Удалить тайтл?</string>
+    <string name="delete_title_confirm_body">Тайтл «%1$s» и все его главы будут удалены из библиотеки.</string>
+    <string name="edit_title_dialog">Редактировать тайтл</string>
+    <string name="no_chapters_yet">Глав пока нет. Нажмите «Добавить главу».</string>
+
+    <!-- Reader Screen -->
+    <string name="reader_mode_vertical">Лента</string>
+    <string name="reader_mode_paged">Постранично</string>
+    <string name="reader_dir_ltr">Слева направо</string>
+    <string name="reader_dir_rtl">Справа налево</string>
+    <string name="reader_prev_chapter">Пред. глава</string>
+    <string name="reader_next_chapter">След. глава</string>
+    <string name="reader_page_fmt">%1$d / %2$d</string>
+
+    <!-- Settings Screen -->
+    <string name="settings_title">Настройки</string>
+    <string name="settings_appearance">Оформление</string>
+    <string name="settings_theme">Тема</string>
+    <string name="theme_dark">Тёмная</string>
+    <string name="theme_light">Светлая</string>
+    <string name="theme_system">Системная</string>
+    <string name="settings_reader">Ридер</string>
+    <string name="settings_default_mode">Режим чтения по умолчанию</string>
+    <string name="settings_storage">Хранилище</string>
+    <string name="settings_storage_folder">Папка хранения</string>
+    <string name="storage_default_internal">Внутреннее хранилище приложения</string>
+    <string name="settings_change_folder">Выбрать папку</string>
+    <string name="settings_reset_folder">Сбросить</string>
+</resources>
