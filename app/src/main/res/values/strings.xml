@@ -124,4 +124,5 @@
     <string name="error_captcha_cancelled">Проверка безопасности отменена</string>
     <string name="download_channel_name">Загрузка глав</string>
     <string name="download_channel_desc">Уведомления о ходе скачивания манги и комиксов</string>
+    <string name="open_source_webview">Открыть сайт в WebView</string>
 </resources>

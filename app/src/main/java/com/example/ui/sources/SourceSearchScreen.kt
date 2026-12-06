@@ -23,6 +23,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.Button
@@ -30,6 +31,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -88,6 +90,17 @@ fun SourceSearchScreen(
                         Icon(
                             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
                             contentDescription = stringResource(R.string.back_cd)
+                        )
+                    }
+                },
+                actions = {
+                    IconButton(
+                        onClick = { viewModel.openSourceInWebView() },
+                        modifier = Modifier.testTag("source_open_webview")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = stringResource(R.string.open_source_webview)
                         )
                     }
                 },
@@ -159,6 +172,9 @@ fun SourceSearchScreen(
                     SourceErrorView(
                         message = uiState.errorMessage.orEmpty(),
                         onRetry = { viewModel.search(resetPage = true) },
+                        onOpenWebView = uiState.errorWebViewUrl?.let { url ->
+                            { viewModel.openSourceInWebView(url) }
+                        },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
@@ -213,7 +229,32 @@ fun SourceSearchScreen(
                             )
                         }
 
-                        if (uiState.canLoadMore) {
+                        if (uiState.errorMessage != null) {
+                            item(span = { GridItemSpan(maxLineSpan) }) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = uiState.errorMessage.orEmpty(),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    OutlinedButton(onClick = { viewModel.search(resetPage = false) }) {
+                                        Text(stringResource(R.string.btn_retry))
+                                    }
+                                    uiState.errorWebViewUrl?.let { url ->
+                                        FilledTonalButton(onClick = { viewModel.openSourceInWebView(url) }) {
+                                            Text(stringResource(R.string.open_source_webview))
+                                        }
+                                    }
+                                }
+                            }
+                        } else if (uiState.canLoadMore) {
                             item(span = { GridItemSpan(maxLineSpan) }) {
                                 Box(
                                     modifier = Modifier
@@ -301,7 +342,8 @@ private fun SourceMangaCard(
 fun SourceErrorView(
     message: String,
     onRetry: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onOpenWebView: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier.padding(32.dp),
@@ -323,6 +365,21 @@ fun SourceErrorView(
         Spacer(modifier = Modifier.height(16.dp))
         Button(onClick = onRetry) {
             Text(stringResource(R.string.btn_retry))
+        }
+        if (onOpenWebView != null) {
+            Spacer(modifier = Modifier.height(10.dp))
+            FilledTonalButton(
+                onClick = onOpenWebView,
+                modifier = Modifier.testTag("error_open_webview")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Language,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.size(8.dp))
+                Text(stringResource(R.string.open_source_webview))
+            }
         }
     }
 }

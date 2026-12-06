@@ -34,10 +34,24 @@ class CaptchaCancelledException(
     message: String = "Проверка безопасности отменена"
 ) : SourceException(message)
 
+class GuardFailedException(
+    val url: String,
+    val sourceId: String,
+    message: String = "Открой источник в WebView, чтобы пройти защиту сайта"
+) : SourceException(message)
+
+class AuthRequiredException(
+    val url: String,
+    val sourceId: String,
+    message: String = "Нужна авторизация на сайте"
+) : SourceException(message)
+
 fun Throwable.toReadableSourceError(): String {
     return when (this) {
         is NoNetworkException -> "Нет подключения к интернету"
-        is ChapterNotFoundException -> "Глава не найдена"
+        is ChapterNotFoundException -> message ?: "Глава не найдена"
+        is AuthRequiredException -> message ?: "Нужна авторизация на сайте"
+        is GuardFailedException -> message ?: "Открой источник в WebView, чтобы пройти защиту сайта"
         is SiteUnavailableException -> message ?: "Сайт недоступен. Попробуйте позже"
         is CaptchaCancelledException -> "Проверка безопасности отменена"
         is CaptchaRequiredException -> "Требуется проверка Cloudflare / капча"
@@ -45,5 +59,14 @@ fun Throwable.toReadableSourceError(): String {
         is java.net.SocketTimeoutException -> "Превышено время ожидания ответа от сайта"
         is IOException -> message ?: "Ошибка сети при обращении к сайту"
         else -> message ?: "Неизвестная ошибка"
+    }
+}
+
+fun Throwable.webViewRecoveryUrl(): Pair<String, String>? {
+    return when (this) {
+        is AuthRequiredException -> url to sourceId
+        is GuardFailedException -> url to sourceId
+        is CaptchaRequiredException -> url to sourceId
+        else -> null
     }
 }

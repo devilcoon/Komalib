@@ -12,8 +12,14 @@ import androidx.work.WorkerParameters
 import com.example.KomaLibApp
 import com.example.R
 import com.example.data.model.DownloadStatus
+import com.example.data.network.AuthRequiredException
+import com.example.data.network.CaptchaCancelledException
 import com.example.data.network.ChapterNotFoundException
+import com.example.data.network.GuardFailedException
+import com.example.data.network.NoNetworkException
 import com.example.data.network.toReadableSourceError
+import com.example.data.sources.ComXSource
+import com.example.data.sources.MangaSource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -24,6 +30,7 @@ import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.sync.withPermit
 import java.io.File
 import java.io.FileOutputStream
+import java.io.IOException
 import java.util.concurrent.atomic.AtomicInteger
 
 class ChapterDownloadWorker(
@@ -93,6 +100,11 @@ class ChapterDownloadWorker(
 
                 val completedCount = AtomicInteger(0)
                 val concurrencySemaphore = Semaphore(permits = 3)
+                val refererForImages = if (source is ComXSource) {
+                    "${source.baseUrl}/"
+                } else {
+                    currentTask.chapterUrl
+                }
 
                 val pageFiles: List<File> = coroutineScope {
                     pageUrls.mapIndexed { index, imageUrl ->
@@ -113,10 +125,10 @@ class ChapterDownloadWorker(
                                 val savedFile = if (existing != null && existing.length() > 0L) {
                                     existing
                                 } else {
-                                    val (bytes, contentType) = app.networkClient.downloadImageBytes(
-                                        sourceId = source.id,
+                                    val (bytes, contentType) = downloadImageWithFallback(
+                                        source = source,
                                         imageUrl = imageUrl,
-                                        refererUrl = currentTask.chapterUrl
+                                        refererUrl = refererForImages
                                     )
                                     val ext = resolveImageExtension(imageUrl, contentType)
                                     val fileName = "%04d.%s".format(index + 1, ext)
@@ -192,6 +204,41 @@ class ChapterDownloadWorker(
                 )
                 Result.failure()
             }
+        }
+    }
+
+    private suspend fun downloadImageWithFallback(
+        source: MangaSource,
+        imageUrl: String,
+        refererUrl: String
+    ): Pair<ByteArray, String?> {
+        return try {
+            val result = app.networkClient.downloadImageBytes(
+                sourceId = source.id,
+                imageUrl = imageUrl,
+                refererUrl = refererUrl
+            )
+            if (source is ComXSource) {
+                source.rememberWorkingHostFromUrl(imageUrl)
+            }
+            result
+        } catch (err: Throwable) {
+            if (err is CancellationException ||
+                err is NoNetworkException ||
+                err is AuthRequiredException ||
+                err is GuardFailedException ||
+                err is CaptchaCancelledException
+            ) {
+                throw err
+            }
+            val fallbackUrl = (source as? ComXSource)?.alternateImageUrl(imageUrl) ?: throw err
+            val fallbackResult = app.networkClient.downloadImageBytes(
+                sourceId = source.id,
+                imageUrl = fallbackUrl,
+                refererUrl = refererUrl
+            )
+            source.rememberWorkingHostFromUrl(fallbackUrl)
+            fallbackResult
         }
     }
 

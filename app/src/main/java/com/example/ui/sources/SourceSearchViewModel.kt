@@ -3,7 +3,10 @@ package com.example.ui.sources
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
+import com.example.data.network.webViewRecoveryUrl
+import com.example.data.sources.ComXSource
 import com.example.data.sources.MangaSource
 import com.example.data.sources.SourceMangaPreview
 import com.example.data.sources.SourceRegistry
@@ -21,12 +24,14 @@ data class SourceSearchUiState(
     val canLoadMore: Boolean = false,
     val isLoading: Boolean = false,
     val isLoadingMore: Boolean = false,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val errorWebViewUrl: String? = null
 )
 
 class SourceSearchViewModel(
     private val sourceId: String,
-    sourceRegistry: SourceRegistry
+    sourceRegistry: SourceRegistry,
+    private val networkClient: NetworkClient
 ) : ViewModel() {
 
     private val source: MangaSource? = sourceRegistry.getById(sourceId)
@@ -56,15 +61,16 @@ class SourceSearchViewModel(
         viewModelScope.launch {
             _uiState.update {
                 if (resetPage) {
-                    it.copy(isLoading = true, errorMessage = null)
+                    it.copy(isLoading = true, errorMessage = null, errorWebViewUrl = null)
                 } else {
-                    it.copy(isLoadingMore = true, errorMessage = null)
+                    it.copy(isLoadingMore = true, errorMessage = null, errorWebViewUrl = null)
                 }
             }
 
             runCatching {
                 activeSource.search(queryText, targetPage)
             }.onSuccess { list ->
+                val hasMore = (activeSource as? ComXSource)?.lastSearchHasNextPage ?: list.isNotEmpty()
                 _uiState.update { current ->
                     val merged = if (resetPage) {
                         list
@@ -74,10 +80,11 @@ class SourceSearchViewModel(
                     current.copy(
                         results = merged,
                         currentPage = targetPage,
-                        canLoadMore = list.isNotEmpty(),
+                        canLoadMore = hasMore,
                         isLoading = false,
                         isLoadingMore = false,
-                        errorMessage = null
+                        errorMessage = null,
+                        errorWebViewUrl = null
                     )
                 }
             }.onFailure { err ->
@@ -85,20 +92,32 @@ class SourceSearchViewModel(
                     it.copy(
                         isLoading = false,
                         isLoadingMore = false,
-                        errorMessage = err.toReadableSourceError()
+                        errorMessage = err.toReadableSourceError(),
+                        errorWebViewUrl = err.webViewRecoveryUrl()?.first
                     )
                 }
             }
         }
     }
 
+    fun openSourceInWebView(url: String? = null) {
+        val targetUrl = url ?: source?.baseUrl?.takeIf { it.isNotBlank() } ?: return
+        viewModelScope.launch {
+            val completed = networkClient.openInWebView(url = targetUrl, sourceId = sourceId)
+            if (completed) {
+                search(resetPage = true)
+            }
+        }
+    }
+
     class Factory(
         private val sourceId: String,
-        private val sourceRegistry: SourceRegistry
+        private val sourceRegistry: SourceRegistry,
+        private val networkClient: NetworkClient
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return SourceSearchViewModel(sourceId, sourceRegistry) as T
+            return SourceSearchViewModel(sourceId, sourceRegistry, networkClient) as T
         }
     }
 }

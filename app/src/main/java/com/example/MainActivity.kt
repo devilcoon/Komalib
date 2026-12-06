@@ -305,7 +305,8 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                             key = "search_$sourceId",
                             factory = SourceSearchViewModel.Factory(
                                 sourceId = sourceId,
-                                sourceRegistry = app.sourceRegistry
+                                sourceRegistry = app.sourceRegistry,
+                                networkClient = app.networkClient
                             )
                         )
                         SourceSearchScreen(
@@ -334,7 +335,8 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                                 titleUrl = titleUrl,
                                 sourceRegistry = app.sourceRegistry,
                                 mangaRepository = app.mangaRepository,
-                                downloadManager = app.downloadManager
+                                downloadManager = app.downloadManager,
+                                networkClient = app.networkClient
                             )
                         )
                         OnlineTitleScreen(

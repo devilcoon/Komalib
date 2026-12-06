@@ -5,8 +5,8 @@ import com.example.data.network.NetworkClient
 class SourceRegistry(networkClient: NetworkClient) {
 
     val sources: List<MangaSource> = listOf(
+        ComXSource(networkClient),
         ExampleSource(networkClient)
-        // TODO: Добавляйте новые реализации MangaSource сюда
     )
 
     fun getById(id: String): MangaSource? = sources.firstOrNull { it.id == id }

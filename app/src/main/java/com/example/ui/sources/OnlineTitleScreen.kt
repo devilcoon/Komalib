@@ -31,6 +31,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.DownloadForOffline
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -149,6 +150,15 @@ fun OnlineTitleScreen(
                 },
                 actions = {
                     IconButton(
+                        onClick = viewModel::openInWebView,
+                        modifier = Modifier.testTag("online_title_webview")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Language,
+                            contentDescription = stringResource(R.string.open_source_webview)
+                        )
+                    }
+                    IconButton(
                         onClick = { showDownloadsSheet = true },
                         modifier = Modifier.testTag("online_title_downloads")
                     ) {
@@ -188,6 +198,7 @@ fun OnlineTitleScreen(
                 SourceErrorView(
                     message = uiState.errorMessage.orEmpty(),
                     onRetry = viewModel::load,
+                    onOpenWebView = uiState.errorWebViewUrl?.let { { viewModel.openInWebView() } },
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(innerPadding)

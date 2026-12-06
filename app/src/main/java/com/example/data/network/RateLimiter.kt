@@ -6,10 +6,10 @@ import kotlinx.coroutines.sync.withLock
 import java.util.concurrent.ConcurrentHashMap
 
 /**
- * Limits outgoing requests per source to at most 2 requests/second (min 500 ms interval).
+ * Limits outgoing requests per source to at most 3 requests/second (min 334 ms interval).
  */
 class RateLimiter(
-    private val minIntervalMs: Long = 500L,
+    private val minIntervalMs: Long = 334L,
     private val clock: () -> Long = { System.currentTimeMillis() }
 ) {
     private class SourceSlot {

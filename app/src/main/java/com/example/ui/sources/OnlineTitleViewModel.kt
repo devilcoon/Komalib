@@ -5,7 +5,9 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.download.DownloadManager
 import com.example.data.local.DownloadTaskEntity
+import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
+import com.example.data.network.webViewRecoveryUrl
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.MangaSource
 import com.example.data.sources.SourceChapter
@@ -31,7 +33,8 @@ data class OnlineTitleUiState(
     val tasksByChapterUrl: Map<String, DownloadTaskEntity> = emptyMap(),
     val allTasks: List<DownloadTaskEntity> = emptyList(),
     val isLoading: Boolean = true,
-    val errorMessage: String? = null
+    val errorMessage: String? = null,
+    val errorWebViewUrl: String? = null
 )
 
 class OnlineTitleViewModel(
@@ -39,7 +42,8 @@ class OnlineTitleViewModel(
     private val titleUrl: String,
     sourceRegistry: SourceRegistry,
     private val mangaRepository: MangaRepository,
-    private val downloadManager: DownloadManager
+    private val downloadManager: DownloadManager,
+    private val networkClient: NetworkClient
 ) : ViewModel() {
 
     private val source: MangaSource? = sourceRegistry.getById(sourceId)
@@ -48,19 +52,20 @@ class OnlineTitleViewModel(
     private val chaptersState = MutableStateFlow<List<SourceChapter>>(emptyList())
     private val loadingState = MutableStateFlow(true)
     private val errorState = MutableStateFlow<String?>(null)
+    private val errorWebViewUrlState = MutableStateFlow<String?>(null)
 
     private val _events = MutableSharedFlow<String>()
     val events = _events.asSharedFlow()
 
     val uiState: StateFlow<OnlineTitleUiState> = combine(
-        combine(detailsState, chaptersState, loadingState, errorState) { d, c, l, e ->
-            Quad(d, c, l, e)
+        combine(detailsState, chaptersState, loadingState, errorState, errorWebViewUrlState) { d, c, l, e, w ->
+            Penta(d, c, l, e, w)
         },
         mangaRepository.observeTitleBySource(sourceId, titleUrl),
         mangaRepository.observeDownloadedChapterUrls(sourceId, titleUrl),
         downloadManager.observeTasksForTitle(sourceId, titleUrl),
         downloadManager.observeAllTasks()
-    ) { (details, chapters, loading, error), localTitle, downloadedUrls, titleTasks, allTasks ->
+    ) { (details, chapters, loading, error, webViewUrl), localTitle, downloadedUrls, titleTasks, allTasks ->
         OnlineTitleUiState(
             sourceName = source?.name ?: sourceId,
             details = details,
@@ -70,7 +75,8 @@ class OnlineTitleViewModel(
             tasksByChapterUrl = titleTasks.associateBy { it.chapterUrl },
             allTasks = allTasks,
             isLoading = loading,
-            errorMessage = error
+            errorMessage = error,
+            errorWebViewUrl = webViewUrl
         )
     }.stateIn(
         scope = viewModelScope,
@@ -86,12 +92,14 @@ class OnlineTitleViewModel(
         val activeSource = source ?: run {
             loadingState.value = false
             errorState.value = "Источник не найден"
+            errorWebViewUrlState.value = null
             return
         }
 
         viewModelScope.launch {
             loadingState.value = true
             errorState.value = null
+            errorWebViewUrlState.value = null
             runCatching {
                 coroutineScope {
                     val d = async { activeSource.getDetails(titleUrl) }
@@ -105,6 +113,17 @@ class OnlineTitleViewModel(
             }.onFailure { err ->
                 loadingState.value = false
                 errorState.value = err.toReadableSourceError()
+                errorWebViewUrlState.value = err.webViewRecoveryUrl()?.first
+            }
+        }
+    }
+
+    fun openInWebView() {
+        val targetUrl = errorWebViewUrlState.value ?: titleUrl
+        viewModelScope.launch {
+            val completed = networkClient.openInWebView(url = targetUrl, sourceId = sourceId)
+            if (completed) {
+                load()
             }
         }
     }
@@ -167,14 +186,21 @@ class OnlineTitleViewModel(
         return mangaRepository.getDownloadedChapter(sourceId, titleUrl, chapterUrl)?.id
     }
 
-    private data class Quad<A, B, C, D>(val first: A, val second: B, val third: C, val fourth: D)
+    private data class Penta<A, B, C, D, E>(
+        val first: A,
+        val second: B,
+        val third: C,
+        val fourth: D,
+        val fifth: E
+    )
 
     class Factory(
         private val sourceId: String,
         private val titleUrl: String,
         private val sourceRegistry: SourceRegistry,
         private val mangaRepository: MangaRepository,
-        private val downloadManager: DownloadManager
+        private val downloadManager: DownloadManager,
+        private val networkClient: NetworkClient
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -183,7 +209,8 @@ class OnlineTitleViewModel(
                 titleUrl = titleUrl,
                 sourceRegistry = sourceRegistry,
                 mangaRepository = mangaRepository,
-                downloadManager = downloadManager
+                downloadManager = downloadManager,
+                networkClient = networkClient
             ) as T
         }
     }

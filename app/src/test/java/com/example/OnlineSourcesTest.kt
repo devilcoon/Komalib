@@ -33,4 +33,17 @@ class OnlineSourcesTest {
         }
         assertEquals(listOf(0L, 500L, 1000L), timestamps)
     }
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    @Test
+    fun defaultRateLimiterAllowsAtMostThreeRequestsPerSecond() = runTest {
+        val limiter = RateLimiter(clock = { currentTime })
+        val timestamps = mutableListOf<Long>()
+        repeat(4) {
+            limiter.withRateLimit("comx") {
+                timestamps.add(currentTime)
+            }
+        }
+        assertEquals(listOf(0L, 334L, 668L, 1002L), timestamps)
+    }
 }
