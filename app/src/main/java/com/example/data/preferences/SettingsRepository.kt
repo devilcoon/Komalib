@@ -3,12 +3,14 @@ package com.example.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
-import com.example.data.model.AppThemeMode
+import com.example.data.model.LibraryViewStyle
 import com.example.data.model.ReaderMode
 import com.example.data.model.ReadingDirection
+import com.example.data.model.RetroPalette
 import com.example.data.sources.SourceSortDirection
 import com.example.data.sources.SourceSortSelection
 import kotlinx.coroutines.flow.Flow
@@ -17,7 +19,13 @@ import kotlinx.coroutines.flow.map
 private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(name = "komalib_settings")
 
 data class UserSettings(
-    val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val retroPalette: RetroPalette = RetroPalette.TERMINAL,
+    val libraryViewStyle: LibraryViewStyle = LibraryViewStyle.CARTRIDGE,
+    val crtScanlinesEnabled: Boolean = true,
+    val crtVignetteEnabled: Boolean = true,
+    val crtInReaderEnabled: Boolean = false,
+    val minimalReaderHud: Boolean = false,
+    val chapterClearBannerEnabled: Boolean = true,
     val defaultReaderMode: ReaderMode = ReaderMode.VERTICAL_STRIP,
     val defaultReadingDirection: ReadingDirection = ReadingDirection.LTR,
     val storageFolderUri: String? = null,
@@ -26,7 +34,13 @@ data class UserSettings(
 
 class SettingsRepository(private val context: Context) {
     private object Keys {
-        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val RETRO_PALETTE = stringPreferencesKey("retro_palette")
+        val LIBRARY_VIEW_STYLE = stringPreferencesKey("library_view_style")
+        val CRT_SCANLINES = booleanPreferencesKey("crt_scanlines")
+        val CRT_VIGNETTE = booleanPreferencesKey("crt_vignette")
+        val CRT_IN_READER = booleanPreferencesKey("crt_in_reader")
+        val MINIMAL_READER_HUD = booleanPreferencesKey("minimal_reader_hud")
+        val CHAPTER_CLEAR_BANNER = booleanPreferencesKey("chapter_clear_banner")
         val DEFAULT_READER_MODE = stringPreferencesKey("default_reader_mode")
         val DEFAULT_READING_DIRECTION = stringPreferencesKey("default_reading_direction")
         val STORAGE_FOLDER_URI = stringPreferencesKey("storage_folder_uri")
@@ -34,9 +48,13 @@ class SettingsRepository(private val context: Context) {
     }
 
     val settingsFlow: Flow<UserSettings> = context.dataStore.data.map { prefs ->
-        val theme = prefs[Keys.THEME_MODE]?.let { name ->
-            AppThemeMode.entries.firstOrNull { it.name == name }
-        } ?: AppThemeMode.DARK
+        val palette = prefs[Keys.RETRO_PALETTE]?.let { name ->
+            RetroPalette.entries.firstOrNull { it.name == name }
+        } ?: RetroPalette.TERMINAL
+
+        val viewStyle = prefs[Keys.LIBRARY_VIEW_STYLE]?.let { name ->
+            LibraryViewStyle.entries.firstOrNull { it.name == name }
+        } ?: LibraryViewStyle.CARTRIDGE
 
         val readerMode = prefs[Keys.DEFAULT_READER_MODE]?.let { name ->
             ReaderMode.entries.firstOrNull { it.name == name }
@@ -47,7 +65,13 @@ class SettingsRepository(private val context: Context) {
         } ?: ReadingDirection.LTR
 
         UserSettings(
-            themeMode = theme,
+            retroPalette = palette,
+            libraryViewStyle = viewStyle,
+            crtScanlinesEnabled = prefs[Keys.CRT_SCANLINES] ?: true,
+            crtVignetteEnabled = prefs[Keys.CRT_VIGNETTE] ?: true,
+            crtInReaderEnabled = prefs[Keys.CRT_IN_READER] ?: false,
+            minimalReaderHud = prefs[Keys.MINIMAL_READER_HUD] ?: false,
+            chapterClearBannerEnabled = prefs[Keys.CHAPTER_CLEAR_BANNER] ?: true,
             defaultReaderMode = readerMode,
             defaultReadingDirection = direction,
             storageFolderUri = prefs[Keys.STORAGE_FOLDER_URI],
@@ -76,8 +100,32 @@ class SettingsRepository(private val context: Context) {
         }
     }
 
-    suspend fun setThemeMode(mode: AppThemeMode) {
-        context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    suspend fun setRetroPalette(palette: RetroPalette) {
+        context.dataStore.edit { it[Keys.RETRO_PALETTE] = palette.name }
+    }
+
+    suspend fun setLibraryViewStyle(style: LibraryViewStyle) {
+        context.dataStore.edit { it[Keys.LIBRARY_VIEW_STYLE] = style.name }
+    }
+
+    suspend fun setCrtScanlinesEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CRT_SCANLINES] = enabled }
+    }
+
+    suspend fun setCrtVignetteEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CRT_VIGNETTE] = enabled }
+    }
+
+    suspend fun setCrtInReaderEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CRT_IN_READER] = enabled }
+    }
+
+    suspend fun setMinimalReaderHud(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.MINIMAL_READER_HUD] = enabled }
+    }
+
+    suspend fun setChapterClearBannerEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.CHAPTER_CLEAR_BANNER] = enabled }
     }
 
     suspend fun setDefaultReaderMode(mode: ReaderMode) {

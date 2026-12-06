@@ -1,12 +1,23 @@
 <resources>
     <string name="app_name">KomaLib</string>
 
-    <!-- Navigation -->
+    <!-- Navigation & Main Menu -->
     <string name="nav_library">Библиотека</string>
     <string name="nav_settings">Настройки</string>
+    <string name="nav_sources">Источники</string>
+    <string name="menu_back_label">◄ МЕНЮ</string>
+    <string name="screen_back_label">◄ НАЗАД</string>
+    <string name="menu_continue">ПРОДОЛЖИТЬ</string>
+    <string name="menu_library">БИБЛИОТЕКА</string>
+    <string name="menu_sources">ИСТОЧНИКИ</string>
+    <string name="menu_downloads">ЗАГРУЗКИ</string>
+    <string name="menu_achievements">ДОСТИЖЕНИЯ</string>
+    <string name="menu_add_file">ДОБАВИТЬ ФАЙЛ</string>
+    <string name="menu_settings">НАСТРОЙКИ</string>
+    <string name="menu_hint">СВАЙП ↕ ИЛИ ТАП ДЛЯ ВЫБОРА</string>
 
     <!-- Library Screen -->
-    <string name="library_title">Библиотека</string>
+    <string name="library_title">БИБЛИОТЕКА</string>
     <string name="search_placeholder">Поиск по названию…</string>
     <string name="clear_search">Очистить поиск</string>
     <string name="filter_all">Все</string>
@@ -19,21 +30,25 @@
     <string name="sort_date_asc">Сначала старые</string>
     <string name="sort_title_asc">Название (А–Я)</string>
     <string name="sort_title_desc">Название (Я–А)</string>
-    <string name="empty_library_title">Библиотека пока пуста</string>
-    <string name="empty_library_subtitle">Импортируйте CBZ/ZIP-архив или папку с картинками, чтобы начать чтение</string>
-    <string name="empty_filter_title">Ничего не найдено</string>
+    <string name="empty_library_title">БИБЛИОТЕКА ПУСТА</string>
+    <string name="empty_library_subtitle">Добавьте CBZ/ZIP-архив или папку с картинками, чтобы загрузить картридж</string>
+    <string name="empty_filter_title">НИЧЕГО НЕ НАЙДЕНО</string>
     <string name="empty_filter_subtitle">Попробуйте изменить запрос поиска или фильтр статуса</string>
+    <string name="insert_coin">INSERT COIN</string>
+    <string name="loading_retro">LOADING...</string>
     <string name="import_fab_cd">Импортировать мангу или главу</string>
-    <string name="import_action">Добавить</string>
-    <string name="import_sheet_title">Импорт локальных файлов</string>
+    <string name="import_action">ДОБАВИТЬ</string>
+    <string name="import_sheet_title">ИМПОРТ ФАЙЛОВ</string>
     <string name="import_cbz_zip">Выбрать CBZ / ZIP архив</string>
     <string name="import_cbz_zip_desc">Архив станет главой, 1-я страница — обложкой</string>
     <string name="import_folder">Выбрать папку с картинками</string>
     <string name="import_folder_desc">Папка станет главой с естественной сортировкой</string>
     <string name="chapters_count_fmt">%1$d гл.</string>
+    <string name="context_change_status">Сменить статус</string>
+    <string name="context_delete_title">Удалить тайтл</string>
 
     <!-- Import Dialog -->
-    <string name="import_dialog_title">Параметры импорта</string>
+    <string name="import_dialog_title">ПАРАМЕТРЫ ИМПОРТА</string>
     <string name="import_mode_new_title">Новый тайтл</string>
     <string name="import_mode_existing_title">В существующий тайтл</string>
     <string name="field_title_name">Название тайтла</string>
@@ -43,68 +58,92 @@
     <string name="field_status">Статус</string>
     <string name="select_existing_title">Выберите тайтл</string>
     <string name="found_pages_fmt">Найдено страниц: %1$d</string>
-    <string name="btn_import">Импортировать</string>
-    <string name="btn_cancel">Отмена</string>
-    <string name="btn_save">Сохранить</string>
-    <string name="btn_delete">Удалить</string>
+    <string name="btn_import">ИМПОРТ</string>
+    <string name="btn_cancel">ОТМЕНА</string>
+    <string name="btn_save">СОХРАНИТЬ</string>
+    <string name="btn_delete">УДАЛИТЬ</string>
 
     <!-- Title Detail Screen -->
     <string name="back_cd">Назад</string>
     <string name="edit_title_cd">Редактировать тайтл</string>
     <string name="delete_title_cd">Удалить тайтл</string>
-    <string name="continue_reading">Продолжить чтение</string>
-    <string name="start_reading">Начать чтение</string>
-    <string name="chapters_header">Главы</string>
-    <string name="add_chapter">Добавить главу</string>
+    <string name="continue_reading">ПРОДОЛЖИТЬ</string>
+    <string name="start_reading">СТАРТ</string>
+    <string name="chapters_header">УРОВНИ / ГЛАВЫ</string>
+    <string name="add_chapter">+ ГЛАВА</string>
     <string name="no_description">Описание не добавлено</string>
     <string name="chapter_pages_fmt">%1$d стр.</string>
     <string name="chapter_progress_fmt">Стр. %1$d из %2$d</string>
+    <string name="detail_stats_fmt">ГЛАВ: %1$d / ПРОЧИТАНО: %2$d</string>
     <string name="mark_read_cd">Отметить как прочитанную</string>
     <string name="mark_unread_cd">Снять отметку прочтения</string>
-    <string name="delete_title_confirm_title">Удалить тайтл?</string>
+    <string name="delete_title_confirm_title">УДАЛИТЬ ТАЙТЛ?</string>
     <string name="delete_title_confirm_body">Тайтл «%1$s» и все его главы будут удалены из библиотеки.</string>
-    <string name="edit_title_dialog">Редактировать тайтл</string>
-    <string name="no_chapters_yet">Глав пока нет. Нажмите «Добавить главу».</string>
+    <string name="edit_title_dialog">РЕДАКТИРОВАТЬ</string>
+    <string name="no_chapters_yet">Глав пока нет. Нажмите «+ ГЛАВА».</string>
 
     <!-- Reader Screen -->
     <string name="reader_mode_vertical">Лента</string>
     <string name="reader_mode_paged">Постранично</string>
     <string name="reader_dir_ltr">Слева направо</string>
     <string name="reader_dir_rtl">Справа налево</string>
-    <string name="reader_prev_chapter">Пред. глава</string>
-    <string name="reader_next_chapter">След. глава</string>
-    <string name="reader_page_fmt">%1$d / %2$d</string>
+    <string name="reader_prev_chapter">◄ ПРЕД</string>
+    <string name="reader_next_chapter">СЛЕД ►</string>
+    <string name="reader_page_fmt">PAGE %1$d/%2$d</string>
+    <string name="reader_level_fmt">LV %1$s</string>
+    <string name="reader_chapter_clear">CHAPTER CLEAR!</string>
+    <string name="reader_xp_reward_fmt">+%1$d XP</string>
+
+    <!-- Achievements Screen -->
+    <string name="achievements_title">ДОСТИЖЕНИЯ</string>
+    <string name="achievements_level_fmt">УРОВЕНЬ %1$d</string>
+    <string name="achievements_xp_fmt">%1$d XP</string>
+    <string name="achievements_chapters_stat_fmt">ГЛАВ ПРОЧИТАНО: %1$d</string>
+    <string name="achievements_streak_stat_fmt">СЕРИЯ ДНЕЙ: %1$d</string>
+    <string name="achievement_unlocked_badge">ОТКРЫТО</string>
+    <string name="achievement_locked_badge">ЗАКРЫТО</string>
 
     <!-- Settings Screen -->
-    <string name="settings_title">Настройки</string>
-    <string name="settings_appearance">Оформление</string>
-    <string name="settings_theme">Тема</string>
-    <string name="theme_dark">Тёмная</string>
-    <string name="theme_light">Светлая</string>
-    <string name="theme_system">Системная</string>
-    <string name="settings_reader">Ридер</string>
+    <string name="settings_title">НАСТРОЙКИ</string>
+    <string name="settings_appearance">ВНЕШНИЙ ВИД</string>
+    <string name="settings_palette">Цветовая палитра</string>
+    <string name="palette_terminal">Терминал</string>
+    <string name="palette_amber">Янтарь</string>
+    <string name="palette_gameboy">Game Boy</string>
+    <string name="palette_nes">NES</string>
+    <string name="settings_library_view">Вид библиотеки</string>
+    <string name="view_style_cartridge">Картридж</string>
+    <string name="view_style_cassette">Кассета</string>
+    <string name="view_style_cover">Просто обложка</string>
+    <string name="settings_crt">ЭФФЕКТЫ CRT</string>
+    <string name="settings_crt_scanlines">Линии развёртки</string>
+    <string name="settings_crt_vignette">Виньетка экрана</string>
+    <string name="settings_crt_reader">Эффекты в ридере</string>
+    <string name="settings_reader">РИДЕР</string>
     <string name="settings_default_mode">Режим чтения по умолчанию</string>
-    <string name="settings_storage">Хранилище</string>
+    <string name="settings_minimal_hud">Минимальный HUD</string>
+    <string name="settings_chapter_clear_banner">Баннер CHAPTER CLEAR!</string>
+    <string name="settings_storage">ХРАНИЛИЩЕ</string>
     <string name="settings_storage_folder">Папка хранения</string>
     <string name="storage_default_internal">Внутреннее хранилище приложения</string>
-    <string name="settings_change_folder">Выбрать папку</string>
-    <string name="settings_reset_folder">Сбросить</string>
+    <string name="settings_change_folder">ВЫБРАТЬ ПАПКУ</string>
+    <string name="settings_reset_folder">СБРОСИТЬ</string>
 
     <!-- Online Sources & Downloads -->
-    <string name="nav_sources">Источники</string>
-    <string name="sources_title">Источники</string>
+    <string name="sources_title">ИСТОЧНИКИ</string>
     <string name="sources_empty">Нет подключённых источников</string>
     <string name="source_search_placeholder">Поиск манги в источнике…</string>
-    <string name="source_search_empty_title">Ничего не найдено</string>
-    <string name="source_search_empty_subtitle">Попробуйте другой запрос или проверьте реализацию парсера</string>
-    <string name="source_load_more">Загрузить ещё</string>
-    <string name="add_to_library">В библиотеку</string>
-    <string name="in_library">В библиотеке</string>
-    <string name="download_chapter">Скачать</string>
-    <string name="download_all">Скачать все</string>
-    <string name="chapter_downloaded">Скачано</string>
-    <string name="downloads_title">Загрузки</string>
+    <string name="source_search_empty_title">НИЧЕГО НЕ НАЙДЕНО</string>
+    <string name="source_search_empty_subtitle">Попробуйте другой запрос или проверьте источник</string>
+    <string name="source_load_more">ЗАГРУЗИТЬ ЕЩЁ</string>
+    <string name="add_to_library">В БИБЛИОТЕКУ</string>
+    <string name="in_library">В БИБЛИОТЕКЕ</string>
+    <string name="download_chapter">СКАЧАТЬ</string>
+    <string name="download_all">СКАЧАТЬ ВСЕ</string>
+    <string name="chapter_downloaded">СКАЧАНО</string>
+    <string name="downloads_title">ЗАГРУЗКИ</string>
     <string name="downloads_empty">Очередь загрузок пуста</string>
+    <string name="downloads_clear">ОЧИСТИТЬ</string>
     <string name="download_status_queued">В очереди</string>
     <string name="download_status_downloading">Скачивание: %1$d / %2$d</string>
     <string name="download_status_paused">Пауза: %1$d / %2$d</string>
@@ -114,10 +153,10 @@
     <string name="download_resume_cd">Продолжить</string>
     <string name="download_cancel_cd">Отменить</string>
     <string name="download_retry_cd">Повторить</string>
-    <string name="btn_retry">Повторить</string>
-    <string name="captcha_title">Проверка безопасности</string>
+    <string name="btn_retry">ПОВТОРИТЬ</string>
+    <string name="captcha_title">ПРОВЕРКА БЕЗОПАСНОСТИ</string>
     <string name="captcha_subtitle">Пройдите проверку на странице и нажмите «Готово»</string>
-    <string name="captcha_done">Готово</string>
+    <string name="captcha_done">ГОТОВО</string>
     <string name="error_no_network">Нет подключения к интернету</string>
     <string name="error_site_unavailable">Сайт недоступен. Попробуйте позже</string>
     <string name="error_chapter_not_found">Глава не найдена</string>

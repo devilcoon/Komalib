@@ -5,6 +5,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -13,18 +15,20 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.BookmarkAdd
 import androidx.compose.material.icons.filled.BookmarkAdded
 import androidx.compose.material.icons.filled.CheckCircle
@@ -37,26 +41,13 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.AssistChip
-import androidx.compose.material3.Badge
-import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,9 +56,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -82,8 +70,15 @@ import com.example.data.local.DownloadTaskEntity
 import com.example.data.local.OnlineChapterProgressEntity
 import com.example.data.model.DownloadStatus
 import com.example.data.sources.SourceChapter
+import com.example.ui.components.PixelLoadingBar
+import com.example.ui.components.RetroBox
+import com.example.ui.components.RetroButton
+import com.example.ui.components.RetroOutlinedButton
+import com.example.ui.components.RetroTopBar
+import com.example.ui.components.SegmentedPixelProgressBar
+import com.example.ui.theme.LocalRetroPalette
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun OnlineTitleScreen(
     viewModel: OnlineTitleViewModel,
@@ -96,6 +91,7 @@ fun OnlineTitleScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
+    val palette = LocalRetroPalette.current
 
     var showDownloadsSheet by remember { mutableStateOf(false) }
     var pendingDownloadAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -128,58 +124,65 @@ fun OnlineTitleScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        containerColor = palette.background,
+        snackbarHost = {
+            SnackbarHost(
+                hostState = snackbarHostState,
+                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
+            )
+        },
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = uiState.details?.title ?: uiState.sourceName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("online_title_back")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back_cd)
-                        )
-                    }
-                },
+            RetroTopBar(
+                title = uiState.details?.title ?: uiState.sourceName,
+                onBack = onBack,
+                backLabel = stringResource(R.string.screen_back_label),
+                backTestTag = "online_title_back",
                 actions = {
-                    IconButton(
-                        onClick = viewModel::openInWebView,
-                        modifier = Modifier.testTag("online_title_webview")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Language,
-                            contentDescription = stringResource(R.string.open_source_webview)
-                        )
-                    }
-                    IconButton(
-                        onClick = { showDownloadsSheet = true },
-                        modifier = Modifier.testTag("online_title_downloads")
-                    ) {
-                        BadgedBox(
-                            badge = {
-                                if (activeDownloadCount > 0) {
-                                    Badge { Text(activeDownloadCount.toString()) }
-                                }
-                            }
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .border(2.dp, palette.border)
+                                .background(palette.surface)
+                                .clickable { viewModel.openInWebView() }
+                                .testTag("online_title_webview"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
-                                imageVector = Icons.Filled.Download,
-                                contentDescription = stringResource(R.string.downloads_title)
+                                imageVector = Icons.Filled.Language,
+                                contentDescription = stringResource(R.string.open_source_webview),
+                                tint = palette.textPrimary
                             )
                         }
+                        Box(
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                                .border(2.dp, palette.border)
+                                .background(palette.surface)
+                                .clickable { showDownloadsSheet = true }
+                                .padding(horizontal = 6.dp)
+                                .testTag("online_title_downloads"),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    imageVector = Icons.Filled.Download,
+                                    contentDescription = stringResource(R.string.downloads_title),
+                                    tint = palette.textPrimary,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                                if (activeDownloadCount > 0) {
+                                    Spacer(modifier = Modifier.width(3.dp))
+                                    Text(
+                                        text = activeDownloadCount.toString(),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.accent
+                                    )
+                                }
+                            }
+                        }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         }
     ) { innerPadding ->
@@ -191,7 +194,7 @@ fun OnlineTitleScreen(
                         .padding(innerPadding),
                     contentAlignment = Alignment.Center
                 ) {
-                    CircularProgressIndicator()
+                    PixelLoadingBar()
                 }
             }
 
@@ -211,69 +214,49 @@ fun OnlineTitleScreen(
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(innerPadding),
-                    contentPadding = PaddingValues(bottom = 32.dp)
+                        .padding(innerPadding)
+                        .windowInsetsPadding(WindowInsets.navigationBars),
+                    contentPadding = PaddingValues(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Header: cover + title + source
                     item {
-                        Box(modifier = Modifier.fillMaxWidth()) {
-                            if (!details.coverUrl.isNullOrBlank()) {
-                                AsyncImage(
-                                    model = ImageRequest.Builder(context)
-                                        .data(details.coverUrl)
-                                        .build(),
-                                    contentDescription = null,
-                                    contentScale = ContentScale.Crop,
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .alpha(0.14f)
-                                )
-                                Box(
-                                    modifier = Modifier
-                                        .matchParentSize()
-                                        .background(
-                                            Brush.verticalGradient(
-                                                listOf(
-                                                    Color.Transparent,
-                                                    MaterialTheme.colorScheme.background
-                                                )
-                                            )
-                                        )
-                                )
-                            }
-
+                        RetroBox(
+                            modifier = Modifier.fillMaxWidth(),
+                            backgroundColor = palette.surface,
+                            borderColor = palette.border,
+                            shadowColor = palette.hardShadow
+                        ) {
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .padding(16.dp),
-                                horizontalArrangement = Arrangement.spacedBy(16.dp)
+                                    .padding(12.dp),
+                                horizontalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                Box(
                                     modifier = Modifier
-                                        .width(120.dp)
+                                        .width(114.dp)
                                         .aspectRatio(0.72f)
+                                        .border(2.dp, palette.border)
+                                        .background(palette.background),
+                                    contentAlignment = Alignment.Center
                                 ) {
                                     if (!details.coverUrl.isNullOrBlank()) {
                                         AsyncImage(
                                             model = ImageRequest.Builder(context)
                                                 .data(details.coverUrl)
-                                                .crossfade(true)
+                                                .crossfade(false)
                                                 .build(),
                                             contentDescription = details.title,
                                             contentScale = ContentScale.Crop,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     } else {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.MenuBook,
-                                                contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                                modifier = Modifier.size(36.dp)
-                                            )
-                                        }
+                                        Icon(
+                                            imageVector = Icons.Outlined.MenuBook,
+                                            contentDescription = null,
+                                            tint = palette.textSecondary,
+                                            modifier = Modifier.size(34.dp)
+                                        )
                                     }
                                 }
 
@@ -284,35 +267,33 @@ fun OnlineTitleScreen(
                                     Text(
                                         text = details.title,
                                         style = MaterialTheme.typography.headlineSmall,
+                                        color = palette.textPrimary,
                                         maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
                                         text = uiState.sourceName,
                                         style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary
+                                        color = palette.accent
                                     )
                                     Text(
-                                        text = "${uiState.chapters.size} ${stringResource(R.string.chapters_header).lowercase()}",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        text = stringResource(R.string.detail_stats_fmt, uiState.chapters.size, uiState.progressByChapterUrl.values.count { it.isRead }),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = palette.textSecondary
                                     )
                                 }
                             }
                         }
                     }
 
-                    // Action Buttons: В библиотеку + Скачать все
                     item {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val localId = uiState.localTitleId
                             if (uiState.isInLibrary && localId != null) {
-                                FilledTonalButton(
+                                RetroOutlinedButton(
                                     onClick = { onOpenLocalTitle(localId) },
                                     modifier = Modifier
                                         .weight(1f)
@@ -321,17 +302,18 @@ fun OnlineTitleScreen(
                                     Icon(
                                         imageVector = Icons.Filled.BookmarkAdded,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.in_library),
+                                        style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             } else {
-                                Button(
+                                RetroButton(
                                     onClick = viewModel::addToLibrary,
                                     modifier = Modifier
                                         .weight(1f)
@@ -340,18 +322,19 @@ fun OnlineTitleScreen(
                                     Icon(
                                         imageVector = Icons.Filled.BookmarkAdd,
                                         contentDescription = null,
-                                        modifier = Modifier.size(18.dp)
+                                        modifier = Modifier.size(16.dp)
                                     )
                                     Spacer(modifier = Modifier.width(6.dp))
                                     Text(
                                         text = stringResource(R.string.add_to_library),
+                                        style = MaterialTheme.typography.labelSmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
                             }
 
-                            OutlinedButton(
+                            RetroOutlinedButton(
                                 onClick = {
                                     runWithNotificationPermission {
                                         viewModel.downloadAllChapters()
@@ -365,11 +348,12 @@ fun OnlineTitleScreen(
                                 Icon(
                                     imageVector = Icons.Filled.DownloadForOffline,
                                     contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
+                                    modifier = Modifier.size(16.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
                                 Text(
                                     text = stringResource(R.string.download_all),
+                                    style = MaterialTheme.typography.labelSmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -377,49 +361,52 @@ fun OnlineTitleScreen(
                         }
                     }
 
-                    // Genres
                     if (details.genres.isNotEmpty()) {
                         item {
                             FlowRow(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 details.genres.forEach { genre ->
-                                    AssistChip(
-                                        onClick = {},
-                                        label = {
-                                            Text(
-                                                text = genre,
-                                                style = MaterialTheme.typography.labelMedium
-                                            )
-                                        }
-                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .border(1.5.dp, palette.border.copy(alpha = 0.7f))
+                                            .background(palette.surface)
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = genre,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = palette.textPrimary
+                                        )
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // Description
                     item {
-                        Text(
-                            text = details.description.ifBlank { stringResource(R.string.no_description) },
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onBackground,
+                        Box(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .padding(horizontal = 16.dp, vertical = 8.dp)
-                        )
+                                .border(1.5.dp, palette.border.copy(alpha = 0.5f))
+                                .background(palette.surface)
+                                .padding(12.dp)
+                        ) {
+                            Text(
+                                text = details.description.ifBlank { stringResource(R.string.no_description) },
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = palette.textPrimary
+                            )
+                        }
                     }
 
-                    // Chapters Header
                     item {
                         Text(
                             text = "${stringResource(R.string.chapters_header)} (${uiState.chapters.size})",
                             style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                            color = palette.accent
                         )
                     }
 
@@ -428,8 +415,7 @@ fun OnlineTitleScreen(
                             Text(
                                 text = stringResource(R.string.error_chapter_not_found),
                                 style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
+                                color = palette.textSecondary
                             )
                         }
                     } else {
@@ -484,10 +470,20 @@ fun OnlineTitleScreen(
     uiState.chapterReadError?.let { err ->
         AlertDialog(
             onDismissRequest = viewModel::dismissChapterReadError,
-            title = { Text(err.chapter.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
-            text = { Text(err.message) },
+            containerColor = palette.surface,
+            titleContentColor = palette.textPrimary,
+            textContentColor = palette.textPrimary,
+            title = {
+                Text(
+                    text = err.chapter.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = { Text(err.message, style = MaterialTheme.typography.bodyMedium) },
             confirmButton = {
-                Button(
+                RetroButton(
                     onClick = {
                         viewModel.dismissChapterReadError()
                         viewModel.openChapter(
@@ -497,13 +493,16 @@ fun OnlineTitleScreen(
                         )
                     }
                 ) {
-                    Text(stringResource(R.string.btn_retry))
+                    Text(
+                        text = stringResource(R.string.btn_retry),
+                        style = MaterialTheme.typography.labelLarge
+                    )
                 }
             },
             dismissButton = {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (err.webViewUrl != null) {
-                        TextButton(
+                        RetroOutlinedButton(
                             onClick = {
                                 viewModel.openChapterErrorInWebView(
                                     onOpenLocalChapter = onOpenLocalChapter,
@@ -511,11 +510,17 @@ fun OnlineTitleScreen(
                                 )
                             }
                         ) {
-                            Text(stringResource(R.string.open_source_webview))
+                            Text(
+                                text = stringResource(R.string.open_source_webview),
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
-                    TextButton(onClick = viewModel::dismissChapterReadError) {
-                        Text(stringResource(R.string.btn_cancel))
+                    RetroOutlinedButton(onClick = viewModel::dismissChapterReadError) {
+                        Text(
+                            text = stringResource(R.string.btn_cancel),
+                            style = MaterialTheme.typography.labelSmall
+                        )
                     }
                 }
             }
@@ -537,32 +542,38 @@ private fun OnlineChapterRow(
     onCancel: () -> Unit
 ) {
     val isRead = progress?.isRead == true
-    Surface(
-        onClick = onRead,
-        enabled = !isOpening,
-        shape = RoundedCornerShape(14.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    val palette = LocalRetroPalette.current
+
+    RetroBox(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 4.dp)
-            .testTag("online_chapter_row")
+            .testTag("online_chapter_row"),
+        backgroundColor = palette.surface,
+        borderColor = if (isRead) palette.border.copy(alpha = 0.55f) else palette.border,
+        shadowColor = palette.hardShadow
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(enabled = !isOpening, onClick = onRead)
+                .padding(horizontal = 12.dp, vertical = 10.dp)
+        ) {
             Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
+                Text(
+                    text = if (isRead) "★" else "►",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = if (isRead) palette.accent else palette.textPrimary,
+                    modifier = Modifier.width(22.dp)
+                )
+
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = chapter.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (isRead) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
-                        },
+                        color = if (isRead) palette.textSecondary else palette.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -599,10 +610,10 @@ private fun OnlineChapterRow(
                         text = statusText,
                         style = MaterialTheme.typography.bodySmall,
                         color = when {
-                            task?.status == DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
-                            isDownloaded -> MaterialTheme.colorScheme.tertiary
-                            isRead -> MaterialTheme.colorScheme.onSurfaceVariant
-                            else -> MaterialTheme.colorScheme.primary
+                            task?.status == DownloadStatus.FAILED -> palette.error
+                            isDownloaded -> palette.success
+                            isRead -> palette.textSecondary
+                            else -> palette.accent
                         },
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -611,31 +622,33 @@ private fun OnlineChapterRow(
 
                 when {
                     isOpening -> {
-                        CircularProgressIndicator(
-                            modifier = Modifier
-                                .padding(end = 6.dp)
-                                .size(22.dp),
-                            strokeWidth = 2.5.dp
+                        Text(
+                            text = "...",
+                            style = MaterialTheme.typography.labelLarge,
+                            color = palette.accent,
+                            modifier = Modifier.padding(horizontal = 8.dp)
                         )
                     }
                     isDownloaded -> {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = stringResource(R.string.chapter_downloaded),
-                            tint = MaterialTheme.colorScheme.tertiary
+                            tint = palette.success
                         )
                     }
                     task != null && (task.status == DownloadStatus.QUEUED || task.status == DownloadStatus.DOWNLOADING) -> {
                         IconButton(onClick = onPause) {
                             Icon(
                                 imageVector = Icons.Filled.Pause,
-                                contentDescription = stringResource(R.string.download_pause_cd)
+                                contentDescription = stringResource(R.string.download_pause_cd),
+                                tint = palette.textPrimary
                             )
                         }
                         IconButton(onClick = onCancel) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.download_cancel_cd)
+                                contentDescription = stringResource(R.string.download_cancel_cd),
+                                tint = palette.error
                             )
                         }
                     }
@@ -644,13 +657,14 @@ private fun OnlineChapterRow(
                             Icon(
                                 imageVector = Icons.Filled.PlayArrow,
                                 contentDescription = stringResource(R.string.download_resume_cd),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = palette.accent
                             )
                         }
                         IconButton(onClick = onCancel) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.download_cancel_cd)
+                                contentDescription = stringResource(R.string.download_cancel_cd),
+                                tint = palette.error
                             )
                         }
                     }
@@ -659,29 +673,33 @@ private fun OnlineChapterRow(
                             Icon(
                                 imageVector = Icons.Filled.Refresh,
                                 contentDescription = stringResource(R.string.download_retry_cd),
-                                tint = MaterialTheme.colorScheme.primary
+                                tint = palette.accent
                             )
                         }
                         IconButton(onClick = onCancel) {
                             Icon(
                                 imageVector = Icons.Filled.Close,
-                                contentDescription = stringResource(R.string.download_cancel_cd)
+                                contentDescription = stringResource(R.string.download_cancel_cd),
+                                tint = palette.error
                             )
                         }
                     }
                     else -> {
-                        OutlinedButton(
+                        RetroOutlinedButton(
                             onClick = onDownload,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                             modifier = Modifier.testTag("download_chapter_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Download,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(14.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(stringResource(R.string.download_chapter))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(
+                                text = stringResource(R.string.download_chapter),
+                                style = MaterialTheme.typography.labelSmall
+                            )
                         }
                     }
                 }
@@ -690,22 +708,17 @@ private fun OnlineChapterRow(
             if (!isDownloaded && task != null &&
                 (task.status == DownloadStatus.DOWNLOADING || task.status == DownloadStatus.PAUSED)
             ) {
-                if (task.totalPages > 0) {
-                    LinearProgressIndicator(
-                        progress = {
-                            (task.downloadedPages.toFloat() / task.totalPages.toFloat()).coerceIn(0f, 1f)
-                        },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.5.dp)
-                    )
-                } else {
-                    LinearProgressIndicator(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(2.5.dp)
-                    )
-                }
+                Spacer(modifier = Modifier.height(6.dp))
+                val fraction = if (task.totalPages > 0) {
+                    (task.downloadedPages.toFloat() / task.totalPages.toFloat()).coerceIn(0f, 1f)
+                } else 0.1f
+                SegmentedPixelProgressBar(
+                    progress = fraction,
+                    segments = 10,
+                    fillColor = palette.accent,
+                    segmentHeight = 6.dp,
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         }
     }

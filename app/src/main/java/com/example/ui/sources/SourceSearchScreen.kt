@@ -1,28 +1,32 @@
 package com.example.ui.sources
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Sort
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
@@ -32,25 +36,15 @@ import androidx.compose.material.icons.filled.CloudOff
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.MenuBook
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,8 +67,14 @@ import coil.request.ImageRequest
 import com.example.R
 import com.example.data.sources.SourceMangaPreview
 import com.example.data.sources.SourceSortDirection
+import com.example.ui.components.PixelEmptyState
+import com.example.ui.components.PixelLoadingBar
+import com.example.ui.components.RetroBox
+import com.example.ui.components.RetroButton
+import com.example.ui.components.RetroOutlinedButton
+import com.example.ui.components.RetroTopBar
+import com.example.ui.theme.LocalRetroPalette
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourceSearchScreen(
     viewModel: SourceSearchViewModel,
@@ -85,43 +85,34 @@ fun SourceSearchScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val keyboardController = LocalSoftwareKeyboardController.current
     var sortMenuExpanded by remember { mutableStateOf(false) }
+    val palette = LocalRetroPalette.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
+        containerColor = palette.background,
         topBar = {
-            TopAppBar(
-                title = {
-                    Text(
-                        text = uiState.sourceName,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                },
-                navigationIcon = {
-                    IconButton(
-                        onClick = onBack,
-                        modifier = Modifier.testTag("source_search_back")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back_cd)
-                        )
-                    }
-                },
+            RetroTopBar(
+                title = uiState.sourceName,
+                onBack = onBack,
+                backLabel = stringResource(R.string.screen_back_label),
+                backTestTag = "source_search_back",
                 actions = {
-                    IconButton(
-                        onClick = { viewModel.openSourceInWebView() },
-                        modifier = Modifier.testTag("source_open_webview")
+                    Box(
+                        modifier = Modifier
+                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
+                            .border(2.dp, palette.border)
+                            .background(palette.surface)
+                            .clickable { viewModel.openSourceInWebView() }
+                            .testTag("source_open_webview"),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Language,
-                            contentDescription = stringResource(R.string.open_source_webview)
+                            contentDescription = stringResource(R.string.open_source_webview),
+                            tint = palette.textPrimary
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         }
     ) { innerPadding ->
@@ -129,6 +120,7 @@ fun SourceSearchScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
             val hasSortOptions = uiState.sortOptions.isNotEmpty()
             val isQueryBlank = uiState.query.isBlank()
@@ -136,13 +128,18 @@ fun SourceSearchScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 OutlinedTextField(
                     value = uiState.query,
                     onValueChange = viewModel::onQueryChange,
-                    placeholder = { Text(stringResource(R.string.source_search_placeholder)) },
+                    placeholder = {
+                        Text(
+                            text = stringResource(R.string.source_search_placeholder),
+                            color = palette.textSecondary
+                        )
+                    },
                     leadingIcon = {
                         IconButton(onClick = {
                             keyboardController?.hide()
@@ -150,7 +147,8 @@ fun SourceSearchScreen(
                         }) {
                             Icon(
                                 imageVector = Icons.Filled.Search,
-                                contentDescription = stringResource(R.string.source_search_placeholder)
+                                contentDescription = stringResource(R.string.source_search_placeholder),
+                                tint = palette.accent
                             )
                         }
                     },
@@ -162,7 +160,8 @@ fun SourceSearchScreen(
                             }) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.clear_search)
+                                    contentDescription = stringResource(R.string.clear_search),
+                                    tint = palette.textPrimary
                                 )
                             }
                         }
@@ -175,7 +174,6 @@ fun SourceSearchScreen(
                             viewModel.search(resetPage = true)
                         }
                     ),
-                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("source_search_input")
@@ -184,22 +182,29 @@ fun SourceSearchScreen(
                 if (hasSortOptions) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Box {
-                        FilledTonalIconButton(
-                            onClick = { sortMenuExpanded = true },
-                            enabled = isQueryBlank,
+                        Box(
                             modifier = Modifier
-                                .size(48.dp)
-                                .testTag("source_sort_button")
+                                .size(52.dp)
+                                .border(
+                                    2.dp,
+                                    if (isQueryBlank) palette.border else palette.border.copy(alpha = 0.4f)
+                                )
+                                .background(palette.surface)
+                                .clickable(enabled = isQueryBlank) { sortMenuExpanded = true }
+                                .testTag("source_sort_button"),
+                            contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Sort,
-                                contentDescription = stringResource(R.string.source_sort_cd)
+                                contentDescription = stringResource(R.string.source_sort_cd),
+                                tint = if (isQueryBlank) palette.accent else palette.textSecondary
                             )
                         }
 
                         DropdownMenu(
                             expanded = sortMenuExpanded && isQueryBlank,
-                            onDismissRequest = { sortMenuExpanded = false }
+                            onDismissRequest = { sortMenuExpanded = false },
+                            containerColor = palette.surface
                         ) {
                             val currentDir = uiState.selectedSort?.direction ?: SourceSortDirection.DESC
                             DropdownMenuItem(
@@ -209,7 +214,8 @@ fun SourceSearchScreen(
                                             stringResource(R.string.source_sort_desc)
                                         } else {
                                             stringResource(R.string.source_sort_asc)
-                                        }
+                                        },
+                                        color = palette.accent
                                     )
                                 },
                                 leadingIcon = {
@@ -219,7 +225,8 @@ fun SourceSearchScreen(
                                         } else {
                                             Icons.Filled.ArrowUpward
                                         },
-                                        contentDescription = null
+                                        contentDescription = null,
+                                        tint = palette.accent
                                     )
                                 },
                                 onClick = {
@@ -227,17 +234,17 @@ fun SourceSearchScreen(
                                     sortMenuExpanded = false
                                 }
                             )
-                            HorizontalDivider()
+                            HorizontalDivider(color = palette.border)
                             uiState.sortOptions.forEach { option ->
                                 val isSelected = uiState.selectedSort?.optionId == option.id
                                 DropdownMenuItem(
-                                    text = { Text(option.label) },
+                                    text = { Text(option.label, color = palette.textPrimary) },
                                     trailingIcon = {
                                         if (isSelected) {
                                             Icon(
                                                 imageVector = Icons.Filled.Check,
                                                 contentDescription = null,
-                                                tint = MaterialTheme.colorScheme.primary
+                                                tint = palette.accent
                                             )
                                         }
                                     },
@@ -256,9 +263,9 @@ fun SourceSearchScreen(
                 Text(
                     text = stringResource(R.string.source_sort_disabled_hint),
                     style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = palette.textSecondary,
                     modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 2.dp)
+                        .padding(horizontal = 16.dp, vertical = 2.dp)
                         .testTag("source_sort_hint")
                 )
             }
@@ -269,7 +276,7 @@ fun SourceSearchScreen(
                         modifier = Modifier.fillMaxSize(),
                         contentAlignment = Alignment.Center
                     ) {
-                        CircularProgressIndicator()
+                        PixelLoadingBar()
                     }
                 }
 
@@ -285,41 +292,19 @@ fun SourceSearchScreen(
                 }
 
                 uiState.results.isEmpty() -> {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(32.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
-                        Text(
-                            text = stringResource(R.string.source_search_empty_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = stringResource(R.string.source_search_empty_subtitle),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    PixelEmptyState(
+                        title = stringResource(R.string.source_search_empty_title),
+                        subtitle = stringResource(R.string.source_search_empty_subtitle),
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
 
                 else -> {
                     LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 148.dp),
-                        contentPadding = PaddingValues(16.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        contentPadding = PaddingValues(14.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("source_search_grid")
@@ -346,15 +331,21 @@ fun SourceSearchScreen(
                                     Text(
                                         text = uiState.errorMessage.orEmpty(),
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = MaterialTheme.colorScheme.error,
+                                        color = palette.error,
                                         textAlign = TextAlign.Center
                                     )
-                                    OutlinedButton(onClick = { viewModel.search(resetPage = false) }) {
-                                        Text(stringResource(R.string.btn_retry))
+                                    RetroOutlinedButton(onClick = { viewModel.search(resetPage = false) }) {
+                                        Text(
+                                            text = stringResource(R.string.btn_retry),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
                                     }
                                     uiState.errorWebViewUrl?.let { url ->
-                                        FilledTonalButton(onClick = { viewModel.openSourceInWebView(url) }) {
-                                            Text(stringResource(R.string.open_source_webview))
+                                        RetroButton(onClick = { viewModel.openSourceInWebView(url) }) {
+                                            Text(
+                                                text = stringResource(R.string.open_source_webview),
+                                                style = MaterialTheme.typography.labelMedium
+                                            )
                                         }
                                     }
                                 }
@@ -368,12 +359,15 @@ fun SourceSearchScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (uiState.isLoadingMore) {
-                                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                        PixelLoadingBar()
                                     } else {
-                                        OutlinedButton(
+                                        RetroOutlinedButton(
                                             onClick = { viewModel.search(resetPage = false) }
                                         ) {
-                                            Text(stringResource(R.string.source_load_more))
+                                            Text(
+                                                text = stringResource(R.string.source_load_more),
+                                                style = MaterialTheme.typography.labelLarge
+                                            )
                                         }
                                     }
                                 }
@@ -392,29 +386,33 @@ private fun SourceMangaCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
+    val palette = LocalRetroPalette.current
+
+    RetroBox(
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("source_manga_card")
+            .testTag("source_manga_card"),
+        backgroundColor = palette.surface,
+        borderColor = palette.border,
+        shadowColor = palette.hardShadow
     ) {
-        Column {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clickable(onClick = onClick)
+        ) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(0.72f)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                    .background(palette.background),
                 contentAlignment = Alignment.Center
             ) {
                 if (!item.coverUrl.isNullOrBlank()) {
                     AsyncImage(
                         model = ImageRequest.Builder(context)
                             .data(item.coverUrl)
-                            .crossfade(true)
+                            .crossfade(false)
                             .build(),
                         contentDescription = item.title,
                         contentScale = ContentScale.Crop,
@@ -424,20 +422,29 @@ private fun SourceMangaCard(
                     Icon(
                         imageVector = Icons.Outlined.MenuBook,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(36.dp)
+                        tint = palette.textSecondary,
+                        modifier = Modifier.size(34.dp)
                     )
                 }
             }
 
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(2.dp)
+                    .background(palette.border)
+            )
+
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.bodySmall,
+                color = palette.textPrimary,
                 maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .padding(horizontal = 8.dp, vertical = 8.dp)
             )
         }
     }
@@ -450,30 +457,35 @@ fun SourceErrorView(
     modifier: Modifier = Modifier,
     onOpenWebView: (() -> Unit)? = null
 ) {
+    val palette = LocalRetroPalette.current
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         Icon(
             imageVector = Icons.Filled.CloudOff,
             contentDescription = null,
-            tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(48.dp)
+            tint = palette.error,
+            modifier = Modifier.size(44.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = message,
             style = MaterialTheme.typography.titleMedium,
+            color = palette.textPrimary,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onRetry) {
-            Text(stringResource(R.string.btn_retry))
+        RetroButton(onClick = onRetry) {
+            Text(
+                text = stringResource(R.string.btn_retry),
+                style = MaterialTheme.typography.labelLarge
+            )
         }
         if (onOpenWebView != null) {
             Spacer(modifier = Modifier.height(10.dp))
-            FilledTonalButton(
+            RetroOutlinedButton(
                 onClick = onOpenWebView,
                 modifier = Modifier.testTag("error_open_webview")
             ) {
@@ -482,8 +494,11 @@ fun SourceErrorView(
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.size(8.dp))
-                Text(stringResource(R.string.open_source_webview))
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.open_source_webview),
+                    style = MaterialTheme.typography.labelMedium
+                )
             }
         }
     }

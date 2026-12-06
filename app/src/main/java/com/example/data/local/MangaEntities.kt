@@ -108,6 +108,50 @@ data class OnlineChapterProgressEntity(
     val updatedAt: Long = System.currentTimeMillis()
 )
 
+@Entity(tableName = "reader_stats")
+data class ReaderStatsEntity(
+    @PrimaryKey val id: Int = 1,
+    val totalXp: Int = 0,
+    val level: Int = 1,
+    val chaptersCompleted: Int = 0,
+    val titlesCompleted: Int = 0,
+    val currentStreakDays: Int = 0,
+    val lastReadDateEpochDay: Long = 0L
+)
+
+@Entity(tableName = "achievements")
+data class AchievementEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val description: String,
+    val unlocked: Boolean = false,
+    val unlockedAt: Long? = null,
+    val progress: Int = 0,
+    val target: Int = 1
+)
+
+@Entity(tableName = "last_read_session")
+data class LastReadSessionEntity(
+    @PrimaryKey val id: Int = 1,
+    val isOnline: Boolean = false,
+    val localTitleId: Long? = null,
+    val localChapterId: Long? = null,
+    val sourceId: String? = null,
+    val titleUrl: String? = null,
+    val chapterUrl: String? = null,
+    val titleName: String = "",
+    val chapterName: String = "",
+    val pageIndex: Int = 0,
+    val updatedAt: Long = 0L
+)
+
+@Entity(tableName = "chapter_xp_log")
+data class ChapterXpLogEntity(
+    @PrimaryKey val rewardKey: String,
+    val kind: String,
+    val completedAt: Long
+)
+
 class RoomConverters {
     @TypeConverter
     fun fromReadingStatus(status: ReadingStatus): String = status.name
