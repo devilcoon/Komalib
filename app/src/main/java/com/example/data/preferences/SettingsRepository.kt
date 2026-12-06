@@ -9,6 +9,8 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.example.data.model.AppThemeMode
 import com.example.data.model.ReaderMode
 import com.example.data.model.ReadingDirection
+import com.example.data.sources.SourceSortDirection
+import com.example.data.sources.SourceSortSelection
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 
@@ -51,6 +53,27 @@ class SettingsRepository(private val context: Context) {
             storageFolderUri = prefs[Keys.STORAGE_FOLDER_URI],
             storageFolderName = prefs[Keys.STORAGE_FOLDER_NAME]
         )
+    }
+
+    fun observeSourceSort(sourceId: String): Flow<SourceSortSelection?> {
+        val optionKey = stringPreferencesKey("source_sort_option_$sourceId")
+        val dirKey = stringPreferencesKey("source_sort_dir_$sourceId")
+        return context.dataStore.data.map { prefs ->
+            val optionId = prefs[optionKey] ?: return@map null
+            val direction = prefs[dirKey]?.let { name ->
+                SourceSortDirection.entries.firstOrNull { it.name == name }
+            } ?: SourceSortDirection.DESC
+            SourceSortSelection(optionId = optionId, direction = direction)
+        }
+    }
+
+    suspend fun setSourceSort(sourceId: String, selection: SourceSortSelection) {
+        val optionKey = stringPreferencesKey("source_sort_option_$sourceId")
+        val dirKey = stringPreferencesKey("source_sort_dir_$sourceId")
+        context.dataStore.edit { prefs ->
+            prefs[optionKey] = selection.optionId
+            prefs[dirKey] = selection.direction.name
+        }
     }
 
     suspend fun setThemeMode(mode: AppThemeMode) {

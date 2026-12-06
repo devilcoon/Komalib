@@ -49,6 +49,7 @@ import com.example.ui.detail.TitleDetailViewModel
 import com.example.ui.library.LibraryScreen
 import com.example.ui.library.LibraryViewModel
 import com.example.ui.reader.ReaderScreen
+import com.example.ui.reader.ReaderTarget
 import com.example.ui.reader.ReaderViewModel
 import com.example.ui.settings.SettingsScreen
 import com.example.ui.settings.SettingsViewModel
@@ -66,18 +67,25 @@ object AppRoutes {
     const val SETTINGS = "settings"
     const val TITLE_DETAIL = "title/{titleId}"
     const val READER = "reader/{chapterId}"
+    const val ONLINE_READER = "online_reader/{sourceId}/{encodedTitleUrl}/{encodedChapterUrl}"
     const val SOURCE_SEARCH = "source_search/{sourceId}"
     const val ONLINE_TITLE = "online_title/{sourceId}/{encodedUrl}"
 
     fun titleDetail(titleId: Long) = "title/$titleId"
     fun reader(chapterId: Long) = "reader/$chapterId"
+    fun onlineReader(sourceId: String, titleUrl: String, chapterUrl: String): String {
+        return "online_reader/$sourceId/${encodeUrl(titleUrl)}/${encodeUrl(chapterUrl)}"
+    }
     fun sourceSearch(sourceId: String) = "source_search/$sourceId"
     fun onlineTitle(sourceId: String, titleUrl: String): String {
-        val encoded = Base64.encodeToString(
-            titleUrl.toByteArray(Charsets.UTF_8),
+        return "online_title/$sourceId/${encodeUrl(titleUrl)}"
+    }
+
+    fun encodeUrl(url: String): String {
+        return Base64.encodeToString(
+            url.toByteArray(Charsets.UTF_8),
             Base64.URL_SAFE or Base64.NO_WRAP or Base64.NO_PADDING
         )
-        return "online_title/$sourceId/$encoded"
     }
 
     fun decodeUrl(encoded: String): String {
@@ -306,7 +314,8 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                             factory = SourceSearchViewModel.Factory(
                                 sourceId = sourceId,
                                 sourceRegistry = app.sourceRegistry,
-                                networkClient = app.networkClient
+                                networkClient = app.networkClient,
+                                settingsRepository = app.settingsRepository
                             )
                         )
                         SourceSearchScreen(
@@ -336,7 +345,8 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                                 sourceRegistry = app.sourceRegistry,
                                 mangaRepository = app.mangaRepository,
                                 downloadManager = app.downloadManager,
-                                networkClient = app.networkClient
+                                networkClient = app.networkClient,
+                                onlineReaderSessionCache = app.onlineReaderSessionCache
                             )
                         )
                         OnlineTitleScreen(
@@ -347,6 +357,9 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                             },
                             onOpenLocalChapter = { chapterId ->
                                 navController.navigate(AppRoutes.reader(chapterId))
+                            },
+                            onOpenOnlineChapter = { sId, tUrl, cUrl ->
+                                navController.navigate(AppRoutes.onlineReader(sId, tUrl, cUrl))
                             }
                         )
                     }
@@ -381,9 +394,44 @@ private fun KomaLibAppContent(app: KomaLibApp) {
                         val vm: ReaderViewModel = viewModel(
                             key = "reader_$chapterId",
                             factory = ReaderViewModel.Factory(
-                                chapterId = chapterId,
+                                target = ReaderTarget.Local(chapterId),
                                 repository = app.mangaRepository,
                                 settingsRepository = app.settingsRepository
+                            )
+                        )
+                        ReaderScreen(
+                            viewModel = vm,
+                            onBack = { navController.popBackStack() }
+                        )
+                    }
+
+                    composable(
+                        route = AppRoutes.ONLINE_READER,
+                        arguments = listOf(
+                            navArgument("sourceId") { type = NavType.StringType },
+                            navArgument("encodedTitleUrl") { type = NavType.StringType },
+                            navArgument("encodedChapterUrl") { type = NavType.StringType }
+                        )
+                    ) { entry ->
+                        val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
+                        val encodedTitleUrl = entry.arguments?.getString("encodedTitleUrl") ?: return@composable
+                        val encodedChapterUrl = entry.arguments?.getString("encodedChapterUrl") ?: return@composable
+                        val titleUrl = AppRoutes.decodeUrl(encodedTitleUrl)
+                        val chapterUrl = AppRoutes.decodeUrl(encodedChapterUrl)
+                        val vm: ReaderViewModel = viewModel(
+                            key = "online_reader_${sourceId}_${encodedTitleUrl}_$encodedChapterUrl",
+                            factory = ReaderViewModel.Factory(
+                                target = ReaderTarget.Online(
+                                    sourceId = sourceId,
+                                    titleUrl = titleUrl,
+                                    chapterUrl = chapterUrl
+                                ),
+                                repository = app.mangaRepository,
+                                settingsRepository = app.settingsRepository,
+                                sourceRegistry = app.sourceRegistry,
+                                networkClient = app.networkClient,
+                                downloadManager = app.downloadManager,
+                                onlineReaderSessionCache = app.onlineReaderSessionCache
                             )
                         )
                         ReaderScreen(

@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -53,6 +54,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -60,7 +62,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,9 +79,9 @@ import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
 import com.example.data.local.DownloadTaskEntity
+import com.example.data.local.OnlineChapterProgressEntity
 import com.example.data.model.DownloadStatus
 import com.example.data.sources.SourceChapter
-import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -89,12 +90,12 @@ fun OnlineTitleScreen(
     onBack: () -> Unit,
     onOpenLocalTitle: (Long) -> Unit,
     onOpenLocalChapter: (Long) -> Unit,
+    onOpenOnlineChapter: (String, String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
 
     var showDownloadsSheet by remember { mutableStateOf(false) }
     var pendingDownloadAction by remember { mutableStateOf<(() -> Unit)?>(null) }
@@ -310,7 +311,7 @@ fun OnlineTitleScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             val localId = uiState.localTitleId
-                            if (localId != null) {
+                            if (uiState.isInLibrary && localId != null) {
                                 FilledTonalButton(
                                     onClick = { onOpenLocalTitle(localId) },
                                     modifier = Modifier
@@ -438,14 +439,20 @@ fun OnlineTitleScreen(
                         ) { chapter ->
                             val isDownloaded = chapter.url in uiState.downloadedChapterUrls
                             val task = uiState.tasksByChapterUrl[chapter.url]
+                            val progress = uiState.progressByChapterUrl[chapter.url]
+                            val isOpening = uiState.openingChapterUrl == chapter.url
                             OnlineChapterRow(
                                 chapter = chapter,
                                 isDownloaded = isDownloaded,
+                                progress = progress,
+                                isOpening = isOpening,
                                 task = task,
-                                onOpenDownloaded = {
-                                    scope.launch {
-                                        viewModel.findLocalChapterId(chapter.url)?.let(onOpenLocalChapter)
-                                    }
+                                onRead = {
+                                    viewModel.openChapter(
+                                        chapter = chapter,
+                                        onOpenLocalChapter = onOpenLocalChapter,
+                                        onOpenOnlineChapter = onOpenOnlineChapter
+                                    )
                                 },
                                 onDownload = {
                                     runWithNotificationPermission {
@@ -473,21 +480,66 @@ fun OnlineTitleScreen(
             onDismiss = { showDownloadsSheet = false }
         )
     }
+
+    uiState.chapterReadError?.let { err ->
+        AlertDialog(
+            onDismissRequest = viewModel::dismissChapterReadError,
+            title = { Text(err.chapter.name, maxLines = 2, overflow = TextOverflow.Ellipsis) },
+            text = { Text(err.message) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.dismissChapterReadError()
+                        viewModel.openChapter(
+                            chapter = err.chapter,
+                            onOpenLocalChapter = onOpenLocalChapter,
+                            onOpenOnlineChapter = onOpenOnlineChapter
+                        )
+                    }
+                ) {
+                    Text(stringResource(R.string.btn_retry))
+                }
+            },
+            dismissButton = {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (err.webViewUrl != null) {
+                        TextButton(
+                            onClick = {
+                                viewModel.openChapterErrorInWebView(
+                                    onOpenLocalChapter = onOpenLocalChapter,
+                                    onOpenOnlineChapter = onOpenOnlineChapter
+                                )
+                            }
+                        ) {
+                            Text(stringResource(R.string.open_source_webview))
+                        }
+                    }
+                    TextButton(onClick = viewModel::dismissChapterReadError) {
+                        Text(stringResource(R.string.btn_cancel))
+                    }
+                }
+            }
+        )
+    }
 }
 
 @Composable
 private fun OnlineChapterRow(
     chapter: SourceChapter,
     isDownloaded: Boolean,
+    progress: OnlineChapterProgressEntity?,
+    isOpening: Boolean,
     task: DownloadTaskEntity?,
-    onOpenDownloaded: () -> Unit,
+    onRead: () -> Unit,
     onDownload: () -> Unit,
     onPause: () -> Unit,
     onResume: () -> Unit,
     onCancel: () -> Unit
 ) {
+    val isRead = progress?.isRead == true
     Surface(
-        onClick = { if (isDownloaded) onOpenDownloaded() },
+        onClick = onRead,
+        enabled = !isOpening,
         shape = RoundedCornerShape(14.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
@@ -506,11 +558,25 @@ private fun OnlineChapterRow(
                     Text(
                         text = chapter.name,
                         style = MaterialTheme.typography.titleMedium,
+                        color = if (isRead) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    val subtitle = when {
-                        isDownloaded -> stringResource(R.string.chapter_downloaded)
+                    val progressHint = when {
+                        isRead -> stringResource(R.string.chapter_read_badge)
+                        progress != null && progress.lastReadPage > 0 && progress.pageCount > 0 ->
+                            stringResource(
+                                R.string.chapter_progress_fmt,
+                                progress.lastReadPage + 1,
+                                progress.pageCount
+                            )
+                        else -> null
+                    }
+                    val statusText = when {
                         task != null && task.status == DownloadStatus.DOWNLOADING -> if (task.totalPages > 0) {
                             stringResource(R.string.download_status_downloading, task.downloadedPages, task.totalPages)
                         } else {
@@ -523,25 +589,35 @@ private fun OnlineChapterRow(
                             task.totalPages
                         )
                         task != null && task.status == DownloadStatus.FAILED -> task.errorMessage ?: stringResource(R.string.download_status_failed)
-                        else -> null
+                        isDownloaded && progressHint != null -> "${stringResource(R.string.chapter_downloaded)} • $progressHint"
+                        isDownloaded -> stringResource(R.string.chapter_downloaded)
+                        progressHint != null -> "${stringResource(R.string.read_chapter)} • $progressHint"
+                        else -> stringResource(R.string.read_chapter)
                     }
-                    if (subtitle != null) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = when {
-                                isDownloaded -> MaterialTheme.colorScheme.tertiary
-                                task?.status == DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
-                                else -> MaterialTheme.colorScheme.onSurfaceVariant
-                            },
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                    Spacer(modifier = Modifier.height(2.dp))
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = when {
+                            task?.status == DownloadStatus.FAILED -> MaterialTheme.colorScheme.error
+                            isDownloaded -> MaterialTheme.colorScheme.tertiary
+                            isRead -> MaterialTheme.colorScheme.onSurfaceVariant
+                            else -> MaterialTheme.colorScheme.primary
+                        },
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
 
                 when {
+                    isOpening -> {
+                        CircularProgressIndicator(
+                            modifier = Modifier
+                                .padding(end = 6.dp)
+                                .size(22.dp),
+                            strokeWidth = 2.5.dp
+                        )
+                    }
                     isDownloaded -> {
                         Icon(
                             imageVector = Icons.Filled.CheckCircle,
@@ -596,7 +672,8 @@ private fun OnlineChapterRow(
                     else -> {
                         OutlinedButton(
                             onClick = onDownload,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.testTag("download_chapter_button")
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Download,

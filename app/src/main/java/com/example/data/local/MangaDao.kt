@@ -23,14 +23,14 @@ data class MangaTitleWithChapters(
 @Dao
 interface MangaDao {
     @Transaction
-    @Query("SELECT * FROM manga_titles ORDER BY addedAt DESC")
+    @Query("SELECT * FROM manga_titles WHERE isInLibrary = 1 ORDER BY addedAt DESC")
     fun observeAllTitlesWithChapters(): Flow<List<MangaTitleWithChapters>>
 
     @Transaction
     @Query("SELECT * FROM manga_titles WHERE id = :titleId")
     fun observeTitleWithChapters(titleId: Long): Flow<MangaTitleWithChapters?>
 
-    @Query("SELECT * FROM manga_titles ORDER BY addedAt DESC")
+    @Query("SELECT * FROM manga_titles WHERE isInLibrary = 1 ORDER BY addedAt DESC")
     fun observeAllTitles(): Flow<List<MangaTitleEntity>>
 
     @Query("SELECT * FROM manga_titles WHERE id = :titleId")
@@ -127,4 +127,22 @@ interface MangaDao {
         """
     )
     suspend fun getDownloadedChapter(sourceId: String, titleUrl: String, chapterUrl: String): ChapterEntity?
+
+    @Query("UPDATE manga_titles SET lastReadAt = :timestamp WHERE id = :titleId")
+    suspend fun updateTitleLastReadAt(titleId: Long, timestamp: Long)
+
+    @Query("SELECT * FROM online_chapter_progress WHERE sourceId = :sourceId AND titleUrl = :titleUrl")
+    fun observeOnlineChapterProgressForTitle(
+        sourceId: String,
+        titleUrl: String
+    ): Flow<List<OnlineChapterProgressEntity>>
+
+    @Query("SELECT * FROM online_chapter_progress WHERE sourceId = :sourceId AND chapterUrl = :chapterUrl LIMIT 1")
+    suspend fun getOnlineChapterProgress(
+        sourceId: String,
+        chapterUrl: String
+    ): OnlineChapterProgressEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOnlineChapterProgress(progress: OnlineChapterProgressEntity)
 }

@@ -21,7 +21,8 @@ data class MangaTitleEntity(
     val lastReadChapterId: Long? = null,
     val lastReadAt: Long? = null,
     val sourceId: String? = null,
-    val sourceUrl: String? = null
+    val sourceUrl: String? = null,
+    val isInLibrary: Boolean = true
 )
 
 @Entity(
@@ -88,6 +89,23 @@ data class DownloadTaskEntity(
     val totalPages: Int = 0,
     val errorMessage: String? = null,
     val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(
+    tableName = "online_chapter_progress",
+    primaryKeys = ["sourceId", "chapterUrl"],
+    indices = [Index(value = ["sourceId", "titleUrl"])]
+)
+data class OnlineChapterProgressEntity(
+    val sourceId: String,
+    val titleUrl: String,
+    val chapterUrl: String,
+    val chapterName: String,
+    val chapterNumber: Float,
+    val lastReadPage: Int = 0,
+    val pageCount: Int = 0,
+    val isRead: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
 )
 
 class RoomConverters {

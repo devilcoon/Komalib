@@ -19,12 +19,37 @@ data class SourceChapter(
     val number: Float
 )
 
+enum class SourceSortDirection(val paramValue: String) {
+    DESC("desc"),
+    ASC("asc")
+}
+
+data class SourceSortOption(
+    val id: String,
+    val label: String,
+    val defaultDirection: SourceSortDirection = SourceSortDirection.DESC
+)
+
+data class SourceSortSelection(
+    val optionId: String,
+    val direction: SourceSortDirection = SourceSortDirection.DESC
+)
+
 interface MangaSource {
     val id: String
     val name: String
     val baseUrl: String
 
+    val supportedSortOptions: List<SourceSortOption>
+        get() = emptyList()
+
     suspend fun search(query: String, page: Int = 1): List<SourceMangaPreview>
+
+    suspend fun search(
+        query: String,
+        page: Int = 1,
+        sort: SourceSortSelection?
+    ): List<SourceMangaPreview> = search(query, page)
 
     suspend fun getDetails(url: String): SourceMangaDetails
 

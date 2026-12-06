@@ -13,6 +13,7 @@ import com.example.data.network.CaptchaController
 import com.example.data.network.NetworkClient
 import com.example.data.preferences.SettingsRepository
 import com.example.data.repository.MangaRepository
+import com.example.data.sources.OnlineReaderSessionCache
 import com.example.data.sources.SourceRegistry
 import com.example.data.storage.LocalFileImporter
 import com.example.data.storage.ZipArchiveCache
@@ -41,6 +42,9 @@ class KomaLibApp : Application(), ImageLoaderFactory {
     lateinit var sourceRegistry: SourceRegistry
         private set
 
+    lateinit var onlineReaderSessionCache: OnlineReaderSessionCache
+        private set
+
     lateinit var downloadDao: DownloadDao
         private set
 
@@ -61,6 +65,7 @@ class KomaLibApp : Application(), ImageLoaderFactory {
         captchaController = CaptchaController()
         networkClient = NetworkClient(this, captchaController)
         sourceRegistry = SourceRegistry(networkClient)
+        onlineReaderSessionCache = OnlineReaderSessionCache()
         chapterCbzSaver = ChapterCbzSaver(this, settingsRepository)
         downloadManager = DownloadManager(this, downloadDao, database.mangaDao())
     }

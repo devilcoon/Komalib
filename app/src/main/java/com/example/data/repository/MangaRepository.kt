@@ -6,6 +6,7 @@ import com.example.data.local.ChapterPageEntity
 import com.example.data.local.MangaDao
 import com.example.data.local.MangaTitleEntity
 import com.example.data.local.MangaTitleWithChapters
+import com.example.data.local.OnlineChapterProgressEntity
 import com.example.data.model.ChapterSourceType
 import com.example.data.model.ReadingStatus
 import com.example.data.storage.ImportedChapterData
@@ -164,10 +165,48 @@ class MangaRepository(
         val newIsRead = chapter.isRead || reachedEnd
         dao.updateChapterProgress(chapterId, clampedPage, newIsRead)
         dao.updateLastReadChapter(titleId, chapterId, System.currentTimeMillis())
+
+        val sourceChapterUrl = chapter.sourceChapterUrl
+        val title = dao.getTitleById(titleId)
+        if (!sourceChapterUrl.isNullOrBlank() && title?.sourceId != null && !title.sourceUrl.isNullOrBlank()) {
+            val existingOnline = dao.getOnlineChapterProgress(title.sourceId, sourceChapterUrl)
+            dao.upsertOnlineChapterProgress(
+                OnlineChapterProgressEntity(
+                    sourceId = title.sourceId,
+                    titleUrl = title.sourceUrl,
+                    chapterUrl = sourceChapterUrl,
+                    chapterName = chapter.name,
+                    chapterNumber = chapter.chapterNumber,
+                    lastReadPage = clampedPage,
+                    pageCount = totalPages.coerceAtLeast(chapter.pageCount),
+                    isRead = (existingOnline?.isRead == true) || newIsRead,
+                    updatedAt = System.currentTimeMillis()
+                )
+            )
+        }
     }
 
     suspend fun toggleChapterRead(chapterId: Long, isRead: Boolean) {
         dao.setChapterRead(chapterId, isRead)
+        val chapter = dao.getChapterById(chapterId) ?: return
+        val sourceChapterUrl = chapter.sourceChapterUrl ?: return
+        val title = dao.getTitleById(chapter.titleId) ?: return
+        val sourceId = title.sourceId ?: return
+        val titleUrl = title.sourceUrl ?: return
+        val existing = dao.getOnlineChapterProgress(sourceId, sourceChapterUrl)
+        dao.upsertOnlineChapterProgress(
+            OnlineChapterProgressEntity(
+                sourceId = sourceId,
+                titleUrl = titleUrl,
+                chapterUrl = sourceChapterUrl,
+                chapterName = chapter.name,
+                chapterNumber = chapter.chapterNumber,
+                lastReadPage = existing?.lastReadPage ?: chapter.lastReadPage,
+                pageCount = existing?.pageCount ?: chapter.pageCount,
+                isRead = isRead,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
     }
 
     fun observeTitleBySource(sourceId: String, sourceUrl: String): Flow<MangaTitleEntity?> =
@@ -176,13 +215,24 @@ class MangaRepository(
     fun observeDownloadedChapterUrls(sourceId: String, titleUrl: String): Flow<List<String>> =
         dao.observeDownloadedChapterUrls(sourceId, titleUrl)
 
+    fun observeOnlineChapterProgress(
+        sourceId: String,
+        titleUrl: String
+    ): Flow<List<OnlineChapterProgressEntity>> =
+        dao.observeOnlineChapterProgressForTitle(sourceId, titleUrl)
+
+    suspend fun getOnlineChapterProgress(
+        sourceId: String,
+        chapterUrl: String
+    ): OnlineChapterProgressEntity? = dao.getOnlineChapterProgress(sourceId, chapterUrl)
+
     suspend fun getDownloadedChapter(
         sourceId: String,
         titleUrl: String,
         chapterUrl: String
     ): ChapterEntity? = dao.getDownloadedChapter(sourceId, titleUrl, chapterUrl)
 
-    suspend fun ensureOnlineTitleInLibrary(
+    suspend fun ensureOnlineTitleVisited(
         sourceId: String,
         titleUrl: String,
         titleName: String,
@@ -201,9 +251,98 @@ class MangaRepository(
                 coverUri = coverUrl,
                 addedAt = System.currentTimeMillis(),
                 sourceId = sourceId,
-                sourceUrl = titleUrl
+                sourceUrl = titleUrl,
+                isInLibrary = false
             )
         )
+    }
+
+    suspend fun ensureOnlineTitleInLibrary(
+        sourceId: String,
+        titleUrl: String,
+        titleName: String,
+        description: String,
+        genres: String,
+        coverUrl: String?
+    ): Long {
+        val existing = dao.getTitleBySource(sourceId, titleUrl)
+        if (existing != null) {
+            if (!existing.isInLibrary) {
+                dao.updateTitle(
+                    existing.copy(
+                        isInLibrary = true,
+                        addedAt = System.currentTimeMillis(),
+                        title = titleName.ifBlank { existing.title },
+                        description = description.ifBlank { existing.description },
+                        genres = genres.ifBlank { existing.genres },
+                        coverUri = coverUrl ?: existing.coverUri
+                    )
+                )
+            }
+            return existing.id
+        }
+        return dao.insertTitle(
+            MangaTitleEntity(
+                title = titleName.ifBlank { "Без названия" },
+                description = description,
+                genres = genres,
+                status = ReadingStatus.READING,
+                coverUri = coverUrl,
+                addedAt = System.currentTimeMillis(),
+                sourceId = sourceId,
+                sourceUrl = titleUrl,
+                isInLibrary = true
+            )
+        )
+    }
+
+    suspend fun updateOnlineReadingProgress(
+        sourceId: String,
+        titleUrl: String,
+        titleName: String,
+        titleDescription: String,
+        titleGenres: String,
+        titleCoverUrl: String?,
+        chapterUrl: String,
+        chapterName: String,
+        chapterNumber: Float,
+        pageIndex: Int,
+        totalPages: Int,
+        markReadIfLastPage: Boolean = true
+    ) {
+        val titleId = ensureOnlineTitleVisited(
+            sourceId = sourceId,
+            titleUrl = titleUrl,
+            titleName = titleName,
+            description = titleDescription,
+            genres = titleGenres,
+            coverUrl = titleCoverUrl
+        )
+        val existing = dao.getOnlineChapterProgress(sourceId, chapterUrl)
+        val clampedPage = pageIndex.coerceIn(0, (totalPages - 1).coerceAtLeast(0))
+        val reachedEnd = markReadIfLastPage && totalPages > 0 && clampedPage >= totalPages - 1
+        val newIsRead = (existing?.isRead == true) || reachedEnd
+
+        dao.upsertOnlineChapterProgress(
+            OnlineChapterProgressEntity(
+                sourceId = sourceId,
+                titleUrl = titleUrl,
+                chapterUrl = chapterUrl,
+                chapterName = chapterName,
+                chapterNumber = chapterNumber,
+                lastReadPage = clampedPage,
+                pageCount = totalPages,
+                isRead = newIsRead,
+                updatedAt = System.currentTimeMillis()
+            )
+        )
+        dao.updateTitleLastReadAt(titleId, System.currentTimeMillis())
+
+        val downloadedChapter = dao.getDownloadedChapter(sourceId, titleUrl, chapterUrl)
+        if (downloadedChapter != null) {
+            dao.updateChapterProgress(downloadedChapter.id, clampedPage, downloadedChapter.isRead || newIsRead)
+            dao.updateLastReadChapter(titleId, downloadedChapter.id, System.currentTimeMillis())
+        }
     }
 
     suspend fun saveDownloadedCbzChapter(
@@ -241,6 +380,11 @@ class MangaRepository(
             return existingChapter.id
         }
 
+        val onlineProgress = dao.getOnlineChapterProgress(sourceId, chapterUrl)
+        val initialLastPage = (onlineProgress?.lastReadPage ?: 0)
+            .coerceIn(0, (pageLocators.size - 1).coerceAtLeast(0))
+        val initialIsRead = onlineProgress?.isRead ?: false
+
         val chapter = ChapterEntity(
             titleId = titleId,
             name = chapterName,
@@ -248,8 +392,8 @@ class MangaRepository(
             sourceType = ChapterSourceType.ARCHIVE,
             sourcePath = cbzPath,
             pageCount = pageLocators.size,
-            lastReadPage = 0,
-            isRead = false,
+            lastReadPage = initialLastPage,
+            isRead = initialIsRead,
             addedAt = System.currentTimeMillis(),
             sourceChapterUrl = chapterUrl
         )

@@ -1,14 +1,24 @@
 package com.example
 
 import android.content.Context
+import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.example.data.local.AppDatabase
 import com.example.data.network.AuthRequiredException
 import com.example.data.network.CaptchaController
 import com.example.data.network.GuardFailedException
 import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
+import com.example.data.preferences.SettingsRepository
+import com.example.data.repository.MangaRepository
 import com.example.data.sources.ComXSource
+import com.example.data.sources.ExampleSource
 import com.example.data.sources.SourceRegistry
+import com.example.data.sources.SourceSortDirection
+import com.example.data.sources.SourceSortSelection
+import com.example.data.storage.LocalFileImporter
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.test.runTest
 import org.json.JSONObject
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
@@ -166,5 +176,80 @@ class ComXSourceTest {
             "Открой источник в WebView, чтобы пройти защиту сайта",
             GuardFailedException("https://com-x.life/comix-read/", "comx").toReadableSourceError()
         )
+    }
+
+    @Test
+    fun comXSupportedSortOptionsMatchSpecification() {
+        val options = source.supportedSortOptions
+        assertEquals(
+            listOf("rating", "date", "editdate", "news_read", "comm_num", "ltitle"),
+            options.map { it.id }
+        )
+        assertEquals(SourceSortDirection.DESC, options.first().defaultDirection)
+        assertEquals(SourceSortDirection.ASC, options.last().defaultDirection)
+
+        val stub = ExampleSource(networkClient)
+        assertTrue(stub.supportedSortOptions.isEmpty())
+    }
+
+    @Test
+    fun settingsRepositoryPersistsSourceSortSelection() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val repo = SettingsRepository(context)
+        val selection = SourceSortSelection(optionId = "editdate", direction = SourceSortDirection.ASC)
+        repo.setSourceSort(ComXSource.SOURCE_ID, selection)
+
+        val loaded = repo.observeSourceSort(ComXSource.SOURCE_ID).first()
+        assertEquals(selection, loaded)
+    }
+
+    @Test
+    fun onlineVisitedTitleAndProgressDoNotAppearInLibraryUntilAdded() = runTest {
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        val db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
+            .allowMainThreadQueries()
+            .build()
+        try {
+            val repo = MangaRepository(db.mangaDao(), LocalFileImporter(context))
+            val titleUrl = "https://com-x.life/123-spider.html"
+            val chapterUrl = "https://com-x.life/reader/123/1"
+
+            repo.updateOnlineReadingProgress(
+                sourceId = ComXSource.SOURCE_ID,
+                titleUrl = titleUrl,
+                titleName = "Человек-Паук",
+                titleDescription = "Описание",
+                titleGenres = "Экшен",
+                titleCoverUrl = null,
+                chapterUrl = chapterUrl,
+                chapterName = "Глава 1",
+                chapterNumber = 1f,
+                pageIndex = 9,
+                totalPages = 10
+            )
+
+            // Visited online title should NOT appear in library yet
+            assertTrue(repo.allTitlesWithChapters.first().isEmpty())
+
+            // Progress and read flag should be persisted
+            val progress = repo.getOnlineChapterProgress(ComXSource.SOURCE_ID, chapterUrl)
+            assertEquals(9, progress?.lastReadPage)
+            assertTrue(progress?.isRead == true)
+
+            // Promoting title to library makes it visible in Library
+            repo.ensureOnlineTitleInLibrary(
+                sourceId = ComXSource.SOURCE_ID,
+                titleUrl = titleUrl,
+                titleName = "Человек-Паук",
+                description = "Описание",
+                genres = "Экшен",
+                coverUrl = null
+            )
+            val libraryItems = repo.allTitlesWithChapters.first()
+            assertEquals(1, libraryItems.size)
+            assertEquals("Человек-Паук", libraryItems.first().title.title)
+        } finally {
+            db.close()
+        }
     }
 }

@@ -18,6 +18,15 @@ class ComXSource(
     override val name: String = "Com-X"
     override val baseUrl: String = BASE_URL
 
+    override val supportedSortOptions: List<SourceSortOption> = listOf(
+        SourceSortOption(id = "rating", label = "Популярности", defaultDirection = SourceSortDirection.DESC),
+        SourceSortOption(id = "date", label = "Дате добавления", defaultDirection = SourceSortDirection.DESC),
+        SourceSortOption(id = "editdate", label = "Дате обновления", defaultDirection = SourceSortDirection.DESC),
+        SourceSortOption(id = "news_read", label = "Посещаемости", defaultDirection = SourceSortDirection.DESC),
+        SourceSortOption(id = "comm_num", label = "Комментариям", defaultDirection = SourceSortDirection.DESC),
+        SourceSortOption(id = "ltitle", label = "Алфавиту", defaultDirection = SourceSortDirection.ASC)
+    )
+
     @Volatile
     var lastSearchHasNextPage: Boolean = false
         private set
@@ -27,6 +36,14 @@ class ComXSource(
         private set
 
     override suspend fun search(query: String, page: Int): List<SourceMangaPreview> {
+        return search(query = query, page = page, sort = null)
+    }
+
+    override suspend fun search(
+        query: String,
+        page: Int,
+        sort: SourceSortSelection?
+    ): List<SourceMangaPreview> {
         val trimmed = query.trim()
         val fetched = if (trimmed.isEmpty()) {
             val url = if (page <= 1) {
@@ -34,12 +51,16 @@ class ComXSource(
             } else {
                 "$BASE_URL/comix-read/page/$page/"
             }
+            val selectedSort = sort?.takeIf { s ->
+                supportedSortOptions.any { it.id == s.optionId }
+            } ?: SourceSortSelection(optionId = "rating", direction = SourceSortDirection.DESC)
+
             networkClient.postFormDocumentResult(
                 sourceId = id,
                 url = url,
                 formFields = mapOf(
-                    "dlenewssortby" to "rating",
-                    "dledirection" to "desc",
+                    "dlenewssortby" to selectedSort.optionId,
+                    "dledirection" to selectedSort.direction.paramValue,
                     "set_new_sort" to "dle_sort_cat_1",
                     "set_direction_sort" to "dle_direction_cat_1"
                 )

@@ -13,9 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         MangaTitleEntity::class,
         ChapterEntity::class,
         ChapterPageEntity::class,
-        DownloadTaskEntity::class
+        DownloadTaskEntity::class,
+        OnlineChapterProgressEntity::class
     ],
-    version = 2,
+    version = 3,
     exportSchema = false
 )
 @TypeConverters(RoomConverters::class)
@@ -57,6 +58,31 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_2_3 = object : Migration(2, 3) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE manga_titles ADD COLUMN isInLibrary INTEGER NOT NULL DEFAULT 1")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS online_chapter_progress (
+                        sourceId TEXT NOT NULL,
+                        titleUrl TEXT NOT NULL,
+                        chapterUrl TEXT NOT NULL,
+                        chapterName TEXT NOT NULL,
+                        chapterNumber REAL NOT NULL,
+                        lastReadPage INTEGER NOT NULL,
+                        pageCount INTEGER NOT NULL,
+                        isRead INTEGER NOT NULL,
+                        updatedAt INTEGER NOT NULL,
+                        PRIMARY KEY(sourceId, chapterUrl)
+                    )
+                    """.trimIndent()
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS index_online_chapter_progress_sourceId_titleUrl ON online_chapter_progress(sourceId, titleUrl)"
+                )
+            }
+        }
+
         fun getInstance(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
                 INSTANCE ?: Room.databaseBuilder(
@@ -64,7 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
                     AppDatabase::class.java,
                     "komalib_database"
                 )
-                    .addMigrations(MIGRATION_1_2)
+                    .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
                     .build()
                     .also { INSTANCE = it }
             }

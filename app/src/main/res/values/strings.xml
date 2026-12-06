@@ -125,4 +125,13 @@
     <string name="download_channel_name">Загрузка глав</string>
     <string name="download_channel_desc">Уведомления о ходе скачивания манги и комиксов</string>
     <string name="open_source_webview">Открыть сайт в WebView</string>
+    <string name="source_sort_cd">Сортировка каталога</string>
+    <string name="source_sort_desc">По убыванию</string>
+    <string name="source_sort_asc">По возрастанию</string>
+    <string name="source_sort_disabled_hint">Сортировка работает без поискового запроса</string>
+    <string name="read_chapter">Читать</string>
+    <string name="chapter_read_badge">Прочитано</string>
+    <string name="reader_download_chapter">Скачать эту главу</string>
+    <string name="reader_chapter_queued">Глава добавлена в очередь загрузок</string>
+    <string name="reader_page_load_error">Не удалось загрузить страницу. Нажмите, чтобы повторить</string>
 </resources>

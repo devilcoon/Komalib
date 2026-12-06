@@ -5,11 +5,15 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.download.DownloadManager
 import com.example.data.local.DownloadTaskEntity
+import com.example.data.local.OnlineChapterProgressEntity
+import com.example.data.network.ChapterNotFoundException
 import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
 import com.example.data.network.webViewRecoveryUrl
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.MangaSource
+import com.example.data.sources.OnlineReaderSeed
+import com.example.data.sources.OnlineReaderSessionCache
 import com.example.data.sources.SourceChapter
 import com.example.data.sources.SourceMangaDetails
 import com.example.data.sources.SourceRegistry
@@ -24,15 +28,25 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
+data class ChapterReadErrorState(
+    val chapter: SourceChapter,
+    val message: String,
+    val webViewUrl: String?
+)
+
 data class OnlineTitleUiState(
     val sourceName: String = "",
     val details: SourceMangaDetails? = null,
     val chapters: List<SourceChapter> = emptyList(),
+    val isInLibrary: Boolean = false,
     val localTitleId: Long? = null,
     val downloadedChapterUrls: Set<String> = emptySet(),
+    val progressByChapterUrl: Map<String, OnlineChapterProgressEntity> = emptyMap(),
     val tasksByChapterUrl: Map<String, DownloadTaskEntity> = emptyMap(),
     val allTasks: List<DownloadTaskEntity> = emptyList(),
     val isLoading: Boolean = true,
+    val openingChapterUrl: String? = null,
+    val chapterReadError: ChapterReadErrorState? = null,
     val errorMessage: String? = null,
     val errorWebViewUrl: String? = null
 )
@@ -43,7 +57,8 @@ class OnlineTitleViewModel(
     sourceRegistry: SourceRegistry,
     private val mangaRepository: MangaRepository,
     private val downloadManager: DownloadManager,
-    private val networkClient: NetworkClient
+    private val networkClient: NetworkClient,
+    private val onlineReaderSessionCache: OnlineReaderSessionCache
 ) : ViewModel() {
 
     private val source: MangaSource? = sourceRegistry.getById(sourceId)
@@ -53,30 +68,58 @@ class OnlineTitleViewModel(
     private val loadingState = MutableStateFlow(true)
     private val errorState = MutableStateFlow<String?>(null)
     private val errorWebViewUrlState = MutableStateFlow<String?>(null)
+    private val openingChapterUrlState = MutableStateFlow<String?>(null)
+    private val chapterReadErrorState = MutableStateFlow<ChapterReadErrorState?>(null)
 
     private val _events = MutableSharedFlow<String>()
     val events = _events.asSharedFlow()
 
-    val uiState: StateFlow<OnlineTitleUiState> = combine(
-        combine(detailsState, chaptersState, loadingState, errorState, errorWebViewUrlState) { d, c, l, e, w ->
-            Penta(d, c, l, e, w)
-        },
+    private val coreFlow = combine(
+        detailsState,
+        chaptersState,
+        loadingState,
+        errorState,
+        errorWebViewUrlState
+    ) { d, c, l, e, w -> CoreLoadState(d, c, l, e, w) }
+
+    private val progressAndTasksFlow = combine(
         mangaRepository.observeTitleBySource(sourceId, titleUrl),
         mangaRepository.observeDownloadedChapterUrls(sourceId, titleUrl),
+        mangaRepository.observeOnlineChapterProgress(sourceId, titleUrl),
         downloadManager.observeTasksForTitle(sourceId, titleUrl),
         downloadManager.observeAllTasks()
-    ) { (details, chapters, loading, error, webViewUrl), localTitle, downloadedUrls, titleTasks, allTasks ->
+    ) { localTitle, downloadedUrls, progressList, titleTasks, allTasks ->
+        LocalDataState(
+            localTitleId = localTitle?.takeIf { it.isInLibrary }?.id,
+            isInLibrary = localTitle?.isInLibrary == true,
+            downloadedUrls = downloadedUrls.toSet(),
+            progressByUrl = progressList.associateBy { it.chapterUrl },
+            tasksByUrl = titleTasks.associateBy { it.chapterUrl },
+            allTasks = allTasks
+        )
+    }
+
+    val uiState: StateFlow<OnlineTitleUiState> = combine(
+        coreFlow,
+        progressAndTasksFlow,
+        openingChapterUrlState,
+        chapterReadErrorState
+    ) { core, localData, openingUrl, readError ->
         OnlineTitleUiState(
             sourceName = source?.name ?: sourceId,
-            details = details,
-            chapters = chapters,
-            localTitleId = localTitle?.id,
-            downloadedChapterUrls = downloadedUrls.toSet(),
-            tasksByChapterUrl = titleTasks.associateBy { it.chapterUrl },
-            allTasks = allTasks,
-            isLoading = loading,
-            errorMessage = error,
-            errorWebViewUrl = webViewUrl
+            details = core.details,
+            chapters = core.chapters,
+            isInLibrary = localData.isInLibrary,
+            localTitleId = localData.localTitleId,
+            downloadedChapterUrls = localData.downloadedUrls,
+            progressByChapterUrl = localData.progressByUrl,
+            tasksByChapterUrl = localData.tasksByUrl,
+            allTasks = localData.allTasks,
+            isLoading = core.isLoading,
+            openingChapterUrl = openingUrl,
+            chapterReadError = readError,
+            errorMessage = core.errorMessage,
+            errorWebViewUrl = core.errorWebViewUrl
         )
     }.stateIn(
         scope = viewModelScope,
@@ -110,10 +153,86 @@ class OnlineTitleViewModel(
                 detailsState.value = details
                 chaptersState.value = chapters
                 loadingState.value = false
+                runCatching {
+                    mangaRepository.ensureOnlineTitleVisited(
+                        sourceId = sourceId,
+                        titleUrl = titleUrl,
+                        titleName = details.title,
+                        description = details.description,
+                        genres = details.genres.joinToString(", "),
+                        coverUrl = details.coverUrl
+                    )
+                }
             }.onFailure { err ->
                 loadingState.value = false
                 errorState.value = err.toReadableSourceError()
                 errorWebViewUrlState.value = err.webViewRecoveryUrl()?.first
+            }
+        }
+    }
+
+    fun openChapter(
+        chapter: SourceChapter,
+        onOpenLocalChapter: (Long) -> Unit,
+        onOpenOnlineChapter: (String, String, String) -> Unit
+    ) {
+        if (openingChapterUrlState.value != null) return
+        val activeSource = source ?: return
+
+        viewModelScope.launch {
+            val downloaded = mangaRepository.getDownloadedChapter(sourceId, titleUrl, chapter.url)
+            if (downloaded != null) {
+                onOpenLocalChapter(downloaded.id)
+                return@launch
+            }
+
+            openingChapterUrlState.value = chapter.url
+            chapterReadErrorState.value = null
+            runCatching {
+                val pages = activeSource.getPages(chapter.url)
+                if (pages.isEmpty()) {
+                    throw ChapterNotFoundException("Глава недоступна")
+                }
+                pages
+            }.onSuccess { pages ->
+                onlineReaderSessionCache.put(
+                    OnlineReaderSeed(
+                        sourceId = sourceId,
+                        titleUrl = titleUrl,
+                        details = detailsState.value,
+                        chapters = chaptersState.value,
+                        initialChapterUrl = chapter.url,
+                        preloadedPageUrls = pages
+                    )
+                )
+                openingChapterUrlState.value = null
+                onOpenOnlineChapter(sourceId, titleUrl, chapter.url)
+            }.onFailure { err ->
+                openingChapterUrlState.value = null
+                chapterReadErrorState.value = ChapterReadErrorState(
+                    chapter = chapter,
+                    message = err.toReadableSourceError(),
+                    webViewUrl = err.webViewRecoveryUrl()?.first
+                )
+            }
+        }
+    }
+
+    fun dismissChapterReadError() {
+        chapterReadErrorState.value = null
+    }
+
+    fun openChapterErrorInWebView(
+        onOpenLocalChapter: (Long) -> Unit,
+        onOpenOnlineChapter: (String, String, String) -> Unit
+    ) {
+        val err = chapterReadErrorState.value ?: return
+        val targetUrl = err.webViewUrl ?: err.chapter.url
+        chapterReadErrorState.value = null
+        viewModelScope.launch {
+            val completed = networkClient.openInWebView(url = targetUrl, sourceId = sourceId)
+            if (completed) {
+                openChapter(err.chapter, onOpenLocalChapter, onOpenOnlineChapter)
             }
         }
     }
@@ -182,16 +301,21 @@ class OnlineTitleViewModel(
         viewModelScope.launch { downloadManager.clearFinishedTasks() }
     }
 
-    suspend fun findLocalChapterId(chapterUrl: String): Long? {
-        return mangaRepository.getDownloadedChapter(sourceId, titleUrl, chapterUrl)?.id
-    }
+    private data class CoreLoadState(
+        val details: SourceMangaDetails?,
+        val chapters: List<SourceChapter>,
+        val isLoading: Boolean,
+        val errorMessage: String?,
+        val errorWebViewUrl: String?
+    )
 
-    private data class Penta<A, B, C, D, E>(
-        val first: A,
-        val second: B,
-        val third: C,
-        val fourth: D,
-        val fifth: E
+    private data class LocalDataState(
+        val localTitleId: Long?,
+        val isInLibrary: Boolean,
+        val downloadedUrls: Set<String>,
+        val progressByUrl: Map<String, OnlineChapterProgressEntity>,
+        val tasksByUrl: Map<String, DownloadTaskEntity>,
+        val allTasks: List<DownloadTaskEntity>
     )
 
     class Factory(
@@ -200,7 +324,8 @@ class OnlineTitleViewModel(
         private val sourceRegistry: SourceRegistry,
         private val mangaRepository: MangaRepository,
         private val downloadManager: DownloadManager,
-        private val networkClient: NetworkClient
+        private val networkClient: NetworkClient,
+        private val onlineReaderSessionCache: OnlineReaderSessionCache
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -210,7 +335,8 @@ class OnlineTitleViewModel(
                 sourceRegistry = sourceRegistry,
                 mangaRepository = mangaRepository,
                 downloadManager = downloadManager,
-                networkClient = networkClient
+                networkClient = networkClient,
+                onlineReaderSessionCache = onlineReaderSessionCache
             ) as T
         }
     }
