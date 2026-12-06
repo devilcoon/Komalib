@@ -34,3 +34,12 @@ enum class ChapterSourceType {
     ARCHIVE,
     FOLDER
 }
+
+enum class DownloadStatus {
+    QUEUED,
+    DOWNLOADING,
+    PAUSED,
+    COMPLETED,
+    FAILED,
+    CANCELLED
+}

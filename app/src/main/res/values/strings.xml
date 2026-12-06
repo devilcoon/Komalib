@@ -89,4 +89,39 @@
     <string name="storage_default_internal">Внутреннее хранилище приложения</string>
     <string name="settings_change_folder">Выбрать папку</string>
     <string name="settings_reset_folder">Сбросить</string>
+
+    <!-- Online Sources & Downloads -->
+    <string name="nav_sources">Источники</string>
+    <string name="sources_title">Источники</string>
+    <string name="sources_empty">Нет подключённых источников</string>
+    <string name="source_search_placeholder">Поиск манги в источнике…</string>
+    <string name="source_search_empty_title">Ничего не найдено</string>
+    <string name="source_search_empty_subtitle">Попробуйте другой запрос или проверьте реализацию парсера</string>
+    <string name="source_load_more">Загрузить ещё</string>
+    <string name="add_to_library">В библиотеку</string>
+    <string name="in_library">В библиотеке</string>
+    <string name="download_chapter">Скачать</string>
+    <string name="download_all">Скачать все</string>
+    <string name="chapter_downloaded">Скачано</string>
+    <string name="downloads_title">Загрузки</string>
+    <string name="downloads_empty">Очередь загрузок пуста</string>
+    <string name="download_status_queued">В очереди</string>
+    <string name="download_status_downloading">Скачивание: %1$d / %2$d</string>
+    <string name="download_status_paused">Пауза: %1$d / %2$d</string>
+    <string name="download_status_completed">Скачано (%1$d стр.)</string>
+    <string name="download_status_failed">Ошибка</string>
+    <string name="download_pause_cd">Пауза</string>
+    <string name="download_resume_cd">Продолжить</string>
+    <string name="download_cancel_cd">Отменить</string>
+    <string name="download_retry_cd">Повторить</string>
+    <string name="btn_retry">Повторить</string>
+    <string name="captcha_title">Проверка безопасности</string>
+    <string name="captcha_subtitle">Пройдите проверку на странице и нажмите «Готово»</string>
+    <string name="captcha_done">Готово</string>
+    <string name="error_no_network">Нет подключения к интернету</string>
+    <string name="error_site_unavailable">Сайт недоступен. Попробуйте позже</string>
+    <string name="error_chapter_not_found">Глава не найдена</string>
+    <string name="error_captcha_cancelled">Проверка безопасности отменена</string>
+    <string name="download_channel_name">Загрузка глав</string>
+    <string name="download_channel_desc">Уведомления о ходе скачивания манги и комиксов</string>
 </resources>

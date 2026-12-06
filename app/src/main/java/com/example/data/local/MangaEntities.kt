@@ -6,6 +6,7 @@ import androidx.room.Index
 import androidx.room.PrimaryKey
 import androidx.room.TypeConverter
 import com.example.data.model.ChapterSourceType
+import com.example.data.model.DownloadStatus
 import com.example.data.model.ReadingStatus
 
 @Entity(tableName = "manga_titles")
@@ -18,7 +19,9 @@ data class MangaTitleEntity(
     val coverUri: String? = null,
     val addedAt: Long = System.currentTimeMillis(),
     val lastReadChapterId: Long? = null,
-    val lastReadAt: Long? = null
+    val lastReadAt: Long? = null,
+    val sourceId: String? = null,
+    val sourceUrl: String? = null
 )
 
 @Entity(
@@ -43,7 +46,8 @@ data class ChapterEntity(
     val pageCount: Int,
     val lastReadPage: Int = 0,
     val isRead: Boolean = false,
-    val addedAt: Long = System.currentTimeMillis()
+    val addedAt: Long = System.currentTimeMillis(),
+    val sourceChapterUrl: String? = null
 )
 
 @Entity(
@@ -66,6 +70,26 @@ data class ChapterPageEntity(
     val fileName: String
 )
 
+@Entity(tableName = "download_tasks")
+data class DownloadTaskEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val workId: String = "",
+    val sourceId: String,
+    val titleUrl: String,
+    val titleName: String,
+    val titleCoverUrl: String? = null,
+    val titleDescription: String = "",
+    val titleGenres: String = "",
+    val chapterUrl: String,
+    val chapterName: String,
+    val chapterNumber: Float,
+    val status: DownloadStatus = DownloadStatus.QUEUED,
+    val downloadedPages: Int = 0,
+    val totalPages: Int = 0,
+    val errorMessage: String? = null,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
 class RoomConverters {
     @TypeConverter
     fun fromReadingStatus(status: ReadingStatus): String = status.name
@@ -80,4 +104,11 @@ class RoomConverters {
     @TypeConverter
     fun toChapterSourceType(value: String): ChapterSourceType =
         ChapterSourceType.entries.firstOrNull { it.name == value } ?: ChapterSourceType.ARCHIVE
+
+    @TypeConverter
+    fun fromDownloadStatus(status: DownloadStatus): String = status.name
+
+    @TypeConverter
+    fun toDownloadStatus(value: String): DownloadStatus =
+        DownloadStatus.entries.firstOrNull { it.name == value } ?: DownloadStatus.QUEUED
 }

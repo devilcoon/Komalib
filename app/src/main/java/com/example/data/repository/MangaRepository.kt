@@ -169,4 +169,98 @@ class MangaRepository(
     suspend fun toggleChapterRead(chapterId: Long, isRead: Boolean) {
         dao.setChapterRead(chapterId, isRead)
     }
+
+    fun observeTitleBySource(sourceId: String, sourceUrl: String): Flow<MangaTitleEntity?> =
+        dao.observeTitleBySource(sourceId, sourceUrl)
+
+    fun observeDownloadedChapterUrls(sourceId: String, titleUrl: String): Flow<List<String>> =
+        dao.observeDownloadedChapterUrls(sourceId, titleUrl)
+
+    suspend fun getDownloadedChapter(
+        sourceId: String,
+        titleUrl: String,
+        chapterUrl: String
+    ): ChapterEntity? = dao.getDownloadedChapter(sourceId, titleUrl, chapterUrl)
+
+    suspend fun ensureOnlineTitleInLibrary(
+        sourceId: String,
+        titleUrl: String,
+        titleName: String,
+        description: String,
+        genres: String,
+        coverUrl: String?
+    ): Long {
+        val existing = dao.getTitleBySource(sourceId, titleUrl)
+        if (existing != null) return existing.id
+        return dao.insertTitle(
+            MangaTitleEntity(
+                title = titleName.ifBlank { "Без названия" },
+                description = description,
+                genres = genres,
+                status = ReadingStatus.READING,
+                coverUri = coverUrl,
+                addedAt = System.currentTimeMillis(),
+                sourceId = sourceId,
+                sourceUrl = titleUrl
+            )
+        )
+    }
+
+    suspend fun saveDownloadedCbzChapter(
+        sourceId: String,
+        titleUrl: String,
+        titleName: String,
+        titleDescription: String,
+        titleGenres: String,
+        titleCoverUrl: String?,
+        chapterUrl: String,
+        chapterName: String,
+        chapterNumber: Float,
+        cbzPath: String,
+        pageLocators: List<Pair<String, String>>
+    ): Long {
+        val titleId = ensureOnlineTitleInLibrary(
+            sourceId = sourceId,
+            titleUrl = titleUrl,
+            titleName = titleName,
+            description = titleDescription,
+            genres = titleGenres,
+            coverUrl = titleCoverUrl ?: pageLocators.firstOrNull()?.first
+        )
+
+        val existingTitle = dao.getTitleById(titleId)
+        if (existingTitle != null && existingTitle.coverUri.isNullOrBlank()) {
+            val fallbackCover = titleCoverUrl ?: pageLocators.firstOrNull()?.first
+            if (!fallbackCover.isNullOrBlank()) {
+                dao.updateTitle(existingTitle.copy(coverUri = fallbackCover))
+            }
+        }
+
+        val existingChapter = dao.getDownloadedChapter(sourceId, titleUrl, chapterUrl)
+        if (existingChapter != null) {
+            return existingChapter.id
+        }
+
+        val chapter = ChapterEntity(
+            titleId = titleId,
+            name = chapterName,
+            chapterNumber = chapterNumber,
+            sourceType = ChapterSourceType.ARCHIVE,
+            sourcePath = cbzPath,
+            pageCount = pageLocators.size,
+            lastReadPage = 0,
+            isRead = false,
+            addedAt = System.currentTimeMillis(),
+            sourceChapterUrl = chapterUrl
+        )
+        val pages = pageLocators.mapIndexed { index, (locator, fileName) ->
+            ChapterPageEntity(
+                chapterId = 0,
+                pageIndex = index,
+                pageLocator = locator,
+                fileName = fileName
+            )
+        }
+        return dao.insertChapterWithPages(chapter, pages)
+    }
 }

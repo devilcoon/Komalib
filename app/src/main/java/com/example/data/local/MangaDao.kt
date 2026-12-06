@@ -98,4 +98,33 @@ interface MangaDao {
         insertPages(withFk)
         return chapterId
     }
+
+    @Query("SELECT * FROM manga_titles WHERE sourceId = :sourceId AND sourceUrl = :sourceUrl LIMIT 1")
+    suspend fun getTitleBySource(sourceId: String, sourceUrl: String): MangaTitleEntity?
+
+    @Query("SELECT * FROM manga_titles WHERE sourceId = :sourceId AND sourceUrl = :sourceUrl LIMIT 1")
+    fun observeTitleBySource(sourceId: String, sourceUrl: String): Flow<MangaTitleEntity?>
+
+    @Query(
+        """
+        SELECT chapters.sourceChapterUrl FROM chapters
+        INNER JOIN manga_titles ON chapters.titleId = manga_titles.id
+        WHERE manga_titles.sourceId = :sourceId
+          AND manga_titles.sourceUrl = :titleUrl
+          AND chapters.sourceChapterUrl IS NOT NULL
+        """
+    )
+    fun observeDownloadedChapterUrls(sourceId: String, titleUrl: String): Flow<List<String>>
+
+    @Query(
+        """
+        SELECT chapters.* FROM chapters
+        INNER JOIN manga_titles ON chapters.titleId = manga_titles.id
+        WHERE manga_titles.sourceId = :sourceId
+          AND manga_titles.sourceUrl = :titleUrl
+          AND chapters.sourceChapterUrl = :chapterUrl
+        LIMIT 1
+        """
+    )
+    suspend fun getDownloadedChapter(sourceId: String, titleUrl: String, chapterUrl: String): ChapterEntity?
 }
