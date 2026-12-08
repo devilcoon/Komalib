@@ -5,7 +5,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.example.data.local.MangaTitleWithChapters
-import com.example.data.model.LibraryViewStyle
 import com.example.data.model.ReadingStatus
 import com.example.data.model.SortOption
 import com.example.data.preferences.SettingsRepository
@@ -18,7 +17,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -28,7 +26,6 @@ data class LibraryUiState(
     val searchQuery: String = "",
     val selectedStatus: ReadingStatus? = null,
     val sortOption: SortOption = SortOption.DATE_ADDED_DESC,
-    val viewStyle: LibraryViewStyle = LibraryViewStyle.CARTRIDGE,
     val isImporting: Boolean = false,
     val pendingImport: ImportedChapterData? = null
 )
@@ -52,12 +49,8 @@ class LibraryViewModel(
         searchQuery,
         selectedStatus,
         sortOption,
-        combine(
-            isImporting,
-            pendingImport,
-            settingsRepository.settingsFlow.map { it.libraryViewStyle }
-        ) { loading, pending, style -> Triple(loading, pending, style) }
-    ) { allItems, query, status, sort, (loading, pending, style) ->
+        combine(isImporting, pendingImport) { loading, pending -> loading to pending }
+    ) { allItems, query, status, sort, (loading, pending) ->
         val filtered = allItems.filter { item ->
             val matchesQuery = query.isBlank() ||
                 item.title.title.contains(query.trim(), ignoreCase = true) ||
@@ -79,7 +72,6 @@ class LibraryViewModel(
             searchQuery = query,
             selectedStatus = status,
             sortOption = sort,
-            viewStyle = style,
             isImporting = loading,
             pendingImport = pending
         )
@@ -99,19 +91,6 @@ class LibraryViewModel(
 
     fun onSortOptionSelected(option: SortOption) {
         sortOption.value = option
-    }
-
-    fun updateTitleStatus(titleId: Long, status: ReadingStatus) {
-        viewModelScope.launch {
-            repository.updateTitleStatus(titleId, status)
-        }
-    }
-
-    fun deleteTitle(titleId: Long) {
-        viewModelScope.launch {
-            repository.deleteTitle(titleId)
-            _events.emit("Тайтл удалён из библиотеки")
-        }
     }
 
     fun importArchiveUri(uri: Uri) {
@@ -144,8 +123,10 @@ class LibraryViewModel(
     fun dismissPendingImport() {
         val pending = pendingImport.value
         if (pending != null && pending.sourceType == com.example.data.model.ChapterSourceType.ARCHIVE) {
+            // Clean up temporary copied archive if user cancels
             viewModelScope.launch {
                 runCatching {
+                    // Best-effort cleanup only for internal storage
                     java.io.File(pending.sourcePath).takeIf {
                         !pending.sourcePath.startsWith("content://") && it.exists()
                     }?.delete()

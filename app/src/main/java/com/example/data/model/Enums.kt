@@ -24,17 +24,10 @@ enum class ReadingDirection {
     RTL
 }
 
-enum class RetroPalette {
-    TERMINAL,
-    AMBER,
-    GAME_BOY,
-    NES
-}
-
-enum class LibraryViewStyle {
-    CARTRIDGE,
-    CASSETTE,
-    COVER_ONLY
+enum class AppThemeMode {
+    DARK,
+    LIGHT,
+    SYSTEM
 }
 
 enum class ChapterSourceType {

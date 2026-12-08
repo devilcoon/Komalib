@@ -1,122 +1,41 @@
 package com.example.ui.theme
 
-import androidx.compose.runtime.Immutable
-import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
-import com.example.data.model.RetroPalette
 
-@Immutable
-data class RetroPaletteColors(
-    val palette: RetroPalette,
-    val background: Color,
-    val surface: Color,
-    val surfaceElevated: Color,
-    val textPrimary: Color,
-    val textSecondary: Color,
-    val accent: Color,
-    val secondaryAccent: Color,
-    val border: Color,
-    val hardShadow: Color,
-    val shelfPlank: Color,
-    val shelfEdge: Color,
-    val success: Color,
-    val error: Color,
-    val onAccent: Color,
-    val cartridgePinGold: Color,
-    val cartridgePinCopper: Color
-)
+// Editorial Ink & Crimson Palette (Dark-first manga reader)
+val InkBlack = Color(0xFF0C0D11)
+val InkSurface = Color(0xFF14161D)
+val InkSurfaceElevated = Color(0xFF1C1F2A)
+val InkSurfaceHighest = Color(0xFF262A38)
+val InkOutline = Color(0xFF313748)
 
-val TerminalPaletteColors = RetroPaletteColors(
-    palette = RetroPalette.TERMINAL,
-    background = Color(0xFF0A0F0A),
-    surface = Color(0xFF101910),
-    surfaceElevated = Color(0xFF172617),
-    textPrimary = Color(0xFF33FF66),
-    textSecondary = Color(0xFF21AD46),
-    accent = Color(0xFFFFB000),
-    secondaryAccent = Color(0xFF33FF66),
-    border = Color(0xFF33FF66),
-    hardShadow = Color(0xFF030603),
-    shelfPlank = Color(0xFF1D301D),
-    shelfEdge = Color(0xFF2B4B2B),
-    success = Color(0xFF33FF66),
-    error = Color(0xFFFF4D4D),
-    onAccent = Color(0xFF0A0F0A),
-    cartridgePinGold = Color(0xFFFFB000),
-    cartridgePinCopper = Color(0xFFD97706)
-)
+val CrimsonPrimary = Color(0xFFFF5A5F)
+val CrimsonOnPrimary = Color(0xFF1E0305)
+val CrimsonContainer = Color(0xFF4A161B)
+val CrimsonOnContainer = Color(0xFFFFDADA)
 
-val AmberPaletteColors = RetroPaletteColors(
-    palette = RetroPalette.AMBER,
-    background = Color(0xFF120C00),
-    surface = Color(0xFF1D1300),
-    surfaceElevated = Color(0xFF2B1C00),
-    textPrimary = Color(0xFFFFB000),
-    textSecondary = Color(0xFFB57A00),
-    accent = Color(0xFFFF5A1F),
-    secondaryAccent = Color(0xFFFFD05A),
-    border = Color(0xFFFFB000),
-    hardShadow = Color(0xFF050300),
-    shelfPlank = Color(0xFF332200),
-    shelfEdge = Color(0xFF523700),
-    success = Color(0xFFFFD05A),
-    error = Color(0xFFFF453A),
-    onAccent = Color(0xFF120C00),
-    cartridgePinGold = Color(0xFFFFD05A),
-    cartridgePinCopper = Color(0xFFFF5A1F)
-)
+val SlateSecondary = Color(0xFF94A3B8)
+val SlateContainer = Color(0xFF232938)
+val SlateOnContainer = Color(0xFFE2E8F0)
 
-val GameBoyPaletteColors = RetroPaletteColors(
-    palette = RetroPalette.GAME_BOY,
-    background = Color(0xFF0F380F),
-    surface = Color(0xFF1A471A),
-    surfaceElevated = Color(0xFF306230),
-    textPrimary = Color(0xFF9BBC0F),
-    textSecondary = Color(0xFF8BAC0F),
-    accent = Color(0xFF9BBC0F),
-    secondaryAccent = Color(0xFF8BAC0F),
-    border = Color(0xFF8BAC0F),
-    hardShadow = Color(0xFF061B06),
-    shelfPlank = Color(0xFF306230),
-    shelfEdge = Color(0xFF8BAC0F),
-    success = Color(0xFF9BBC0F),
-    error = Color(0xFFE06D53),
-    onAccent = Color(0xFF0F380F),
-    cartridgePinGold = Color(0xFF9BBC0F),
-    cartridgePinCopper = Color(0xFF8BAC0F)
-)
+val EmeraldTertiary = Color(0xFF34D399)
+val EmeraldContainer = Color(0xFF0F3B2E)
+val EmeraldOnContainer = Color(0xFFA7F3D0)
 
-val NesPaletteColors = RetroPaletteColors(
-    palette = RetroPalette.NES,
-    background = Color(0xFF101018),
-    surface = Color(0xFF181826),
-    surfaceElevated = Color(0xFF232336),
-    textPrimary = Color(0xFFFCFCFC),
-    textSecondary = Color(0xFF9E9EB8),
-    accent = Color(0xFFD82800),
-    secondaryAccent = Color(0xFF0058F8),
-    border = Color(0xFFFCFCFC),
-    hardShadow = Color(0xFF000000),
-    shelfPlank = Color(0xFF24243B),
-    shelfEdge = Color(0xFF0058F8),
-    success = Color(0xFF3CBCFC),
-    error = Color(0xFFD82800),
-    onAccent = Color(0xFFFCFCFC),
-    cartridgePinGold = Color(0xFFF8B800),
-    cartridgePinCopper = Color(0xFFD82800)
-)
+val PaperLightBg = Color(0xFFF9F7F3)
+val PaperLightSurface = Color(0xFFFFFFFF)
+val PaperLightSurfaceLow = Color(0xFFF1EEE8)
+val PaperLightSurfaceHigh = Color(0xFFE6E1D8)
+val PaperLightOutline = Color(0xFFD0C9BC)
 
-fun RetroPalette.toColors(): RetroPaletteColors = when (this) {
-    RetroPalette.TERMINAL -> TerminalPaletteColors
-    RetroPalette.AMBER -> AmberPaletteColors
-    RetroPalette.GAME_BOY -> GameBoyPaletteColors
-    RetroPalette.NES -> NesPaletteColors
-}
+val CrimsonLightPrimary = Color(0xFFD6363B)
+val CrimsonLightContainer = Color(0xFFFFE5E6)
+val CrimsonLightOnContainer = Color(0xFF410006)
+val InkLightText = Color(0xFF16181F)
+val InkLightMuted = Color(0xFF5A6070)
 
-val LocalRetroPalette = staticCompositionLocalOf { TerminalPaletteColors }
-
-// Reading status accent colors (retro pixel variants)
-val StatusReadingColor = Color(0xFF33FF66)
-val StatusCompletedColor = Color(0xFF3CBCFC)
-val StatusPlannedColor = Color(0xFFFFB000)
-val StatusDroppedColor = Color(0xFFFF4D4D)
+// Status accent colors
+val StatusReadingColor = Color(0xFF60A5FA)
+val StatusCompletedColor = Color(0xFF34D399)
+val StatusPlannedColor = Color(0xFFFBBF24)
+val StatusDroppedColor = Color(0xFFF87171)

@@ -5,7 +5,6 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -16,38 +15,57 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.CreateNewFolder
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.MenuBook
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -56,6 +74,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -69,20 +91,10 @@ import com.example.R
 import com.example.data.local.ChapterEntity
 import com.example.data.local.MangaTitleEntity
 import com.example.data.model.ReadingStatus
-import com.example.ui.components.PixelEmptyState
-import com.example.ui.components.PixelLoadingBar
-import com.example.ui.components.RetroBox
-import com.example.ui.components.RetroButton
-import com.example.ui.components.RetroChoiceChip
-import com.example.ui.components.RetroImportSourceDialog
-import com.example.ui.components.RetroOutlinedButton
-import com.example.ui.components.RetroTopBar
-import com.example.ui.components.SegmentedPixelProgressBar
 import com.example.ui.components.accentColor
 import com.example.ui.components.displayLabel
-import com.example.ui.theme.LocalRetroPalette
 
-@OptIn(ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun TitleDetailScreen(
     viewModel: TitleDetailViewModel,
@@ -91,14 +103,13 @@ fun TitleDetailScreen(
     modifier: Modifier = Modifier
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
-    val palette = LocalRetroPalette.current
     val snackbarHostState = remember { SnackbarHostState() }
     val context = LocalContext.current
 
     var showEditDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showStatusMenu by remember { mutableStateOf(false) }
-    var showAddChapterDialog by remember { mutableStateOf(false) }
+    var showAddChapterSheet by remember { mutableStateOf(false) }
 
     val archiveLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -126,19 +137,27 @@ fun TitleDetailScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = palette.background,
-        snackbarHost = {
-            SnackbarHost(
-                hostState = snackbarHostState,
-                modifier = Modifier.windowInsetsPadding(WindowInsets.navigationBars)
-            )
-        },
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
-            RetroTopBar(
-                title = title?.title ?: "",
-                onBack = onBack,
-                backLabel = stringResource(R.string.screen_back_label),
-                backTestTag = "detail_back_button",
+            TopAppBar(
+                title = {
+                    Text(
+                        text = title?.title ?: "",
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                },
+                navigationIcon = {
+                    IconButton(
+                        onClick = onBack,
+                        modifier = Modifier.testTag("detail_back_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back_cd)
+                        )
+                    }
+                },
                 actions = {
                     if (title != null) {
                         IconButton(
@@ -147,8 +166,7 @@ fun TitleDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Edit,
-                                contentDescription = stringResource(R.string.edit_title_cd),
-                                tint = palette.textPrimary
+                                contentDescription = stringResource(R.string.edit_title_cd)
                             )
                         }
                         IconButton(
@@ -157,12 +175,14 @@ fun TitleDetailScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Delete,
-                                contentDescription = stringResource(R.string.delete_title_cd),
-                                tint = palette.error
+                                contentDescription = stringResource(R.string.delete_title_cd)
                             )
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { innerPadding ->
@@ -173,19 +193,20 @@ fun TitleDetailScreen(
                     .padding(innerPadding),
                 contentAlignment = Alignment.Center
             ) {
-                PixelLoadingBar()
+                CircularProgressIndicator()
             }
             return@Scaffold
         }
 
         if (title == null) {
-            PixelEmptyState(
-                title = stringResource(R.string.empty_filter_title),
-                subtitle = stringResource(R.string.empty_filter_subtitle),
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-            )
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(stringResource(R.string.empty_filter_title))
+            }
             return@Scaffold
         }
 
@@ -195,61 +216,82 @@ fun TitleDetailScreen(
                 .filter { it.isNotEmpty() }
         }
         val readCount = uiState.chapters.count { it.isRead }
-        val continueChapterId = uiState.continueChapter?.id
 
         LazyColumn(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(innerPadding)
-                .windowInsetsPadding(WindowInsets.navigationBars),
-            contentPadding = PaddingValues(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+                .padding(innerPadding),
+            contentPadding = PaddingValues(bottom = 32.dp)
         ) {
             item {
                 AnimatedVisibility(visible = uiState.isImportingChapter) {
-                    PixelLoadingBar(modifier = Modifier.fillMaxWidth())
+                    LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 }
             }
 
-            // Level Select Header Card
+            // Hero Header: Cover + Metadata
             item {
-                RetroBox(
-                    modifier = Modifier.fillMaxWidth(),
-                    backgroundColor = palette.surface,
-                    borderColor = palette.border,
-                    shadowColor = palette.hardShadow
-                ) {
+                Box(modifier = Modifier.fillMaxWidth()) {
+                    // Subtle atmospheric cover backdrop
+                    if (!title.coverUri.isNullOrBlank()) {
+                        AsyncImage(
+                            model = ImageRequest.Builder(context)
+                                .data(Uri.parse(title.coverUri))
+                                .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .matchParentSize()
+                                .alpha(0.14f)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .matchParentSize()
+                                .background(
+                                    Brush.verticalGradient(
+                                        listOf(
+                                            Color.Transparent,
+                                            MaterialTheme.colorScheme.background
+                                        )
+                                    )
+                                )
+                        )
+                    }
+
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp)
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.spacedBy(16.dp)
                     ) {
-                        Box(
+                        // Cover thumbnail
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            tonalElevation = 4.dp,
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
                             modifier = Modifier
-                                .width(114.dp)
+                                .width(122.dp)
                                 .aspectRatio(0.72f)
-                                .border(2.dp, palette.border)
-                                .background(palette.background),
-                            contentAlignment = Alignment.Center
                         ) {
                             if (!title.coverUri.isNullOrBlank()) {
                                 AsyncImage(
                                     model = ImageRequest.Builder(context)
                                         .data(Uri.parse(title.coverUri))
-                                        .crossfade(false)
+                                        .crossfade(true)
                                         .build(),
                                     contentDescription = title.title,
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else {
-                                Icon(
-                                    imageVector = Icons.Outlined.MenuBook,
-                                    contentDescription = null,
-                                    tint = palette.textSecondary,
-                                    modifier = Modifier.size(34.dp)
-                                )
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.MenuBook,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -260,42 +302,42 @@ fun TitleDetailScreen(
                             Text(
                                 text = title.title,
                                 style = MaterialTheme.typography.headlineSmall,
-                                color = palette.textPrimary,
                                 maxLines = 3,
                                 overflow = TextOverflow.Ellipsis
                             )
 
                             Box {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    modifier = Modifier
-                                        .border(2.dp, title.status.accentColor())
-                                        .background(palette.surfaceElevated)
-                                        .clickable { showStatusMenu = true }
-                                        .padding(horizontal = 8.dp, vertical = 5.dp)
-                                        .testTag("detail_status_chip")
+                                Surface(
+                                    onClick = { showStatusMenu = true },
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                    modifier = Modifier.testTag("detail_status_chip")
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(8.dp)
-                                            .background(title.status.accentColor())
-                                    )
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text(
-                                        text = title.status.displayLabel(),
-                                        style = MaterialTheme.typography.labelMedium,
-                                        color = palette.textPrimary
-                                    )
+                                    Row(
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    ) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(title.status.accentColor())
+                                        )
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text(
+                                            text = title.status.displayLabel(),
+                                            style = MaterialTheme.typography.labelLarge
+                                        )
+                                    }
                                 }
 
                                 DropdownMenu(
                                     expanded = showStatusMenu,
-                                    onDismissRequest = { showStatusMenu = false },
-                                    containerColor = palette.surface
+                                    onDismissRequest = { showStatusMenu = false }
                                 ) {
                                     ReadingStatus.entries.forEach { s ->
                                         DropdownMenuItem(
-                                            text = { Text(s.displayLabel(), color = palette.textPrimary) },
+                                            text = { Text(s.displayLabel()) },
                                             onClick = {
                                                 viewModel.updateStatus(s)
                                                 showStatusMenu = false
@@ -306,9 +348,9 @@ fun TitleDetailScreen(
                             }
 
                             Text(
-                                text = stringResource(R.string.detail_stats_fmt, uiState.chapters.size, readCount),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = palette.accent
+                                text = "$readCount / ${uiState.chapters.size} ${stringResource(R.string.chapters_header).lowercase()}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
@@ -320,19 +362,31 @@ fun TitleDetailScreen(
                 val continueChapter = uiState.continueChapter
                 if (continueChapter != null) {
                     val hasProgress = continueChapter.lastReadPage > 0 || title.lastReadChapterId != null
-                    val prefix = if (hasProgress) {
-                        stringResource(R.string.continue_reading)
-                    } else {
-                        stringResource(R.string.start_reading)
-                    }
-                    RetroButton(
+                    Button(
                         onClick = { onOpenChapter(continueChapter.id) },
+                        shape = RoundedCornerShape(14.dp),
+                        contentPadding = PaddingValues(vertical = 14.dp, horizontal = 20.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary
+                        ),
                         modifier = Modifier
                             .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 6.dp)
                             .testTag("continue_reading_button")
                     ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayArrow,
+                            contentDescription = null
+                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        val label = if (hasProgress) {
+                            "${stringResource(R.string.continue_reading)} • ${continueChapter.name}"
+                        } else {
+                            "${stringResource(R.string.start_reading)} • ${continueChapter.name}"
+                        }
                         Text(
-                            text = "► $prefix • ${continueChapter.name}",
+                            text = label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.labelLarge
@@ -345,23 +399,22 @@ fun TitleDetailScreen(
             if (genresList.isNotEmpty()) {
                 item {
                     FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
                         genresList.forEach { genre ->
-                            Box(
-                                modifier = Modifier
-                                    .border(1.5.dp, palette.border.copy(alpha = 0.7f))
-                                    .background(palette.surface)
-                                    .padding(horizontal = 8.dp, vertical = 4.dp)
-                            ) {
-                                Text(
-                                    text = genre,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.textPrimary
-                                )
-                            }
+                            AssistChip(
+                                onClick = {},
+                                label = {
+                                    Text(
+                                        text = genre,
+                                        style = MaterialTheme.typography.labelMedium
+                                    )
+                                }
+                            )
                         }
                     }
                 }
@@ -369,19 +422,18 @@ fun TitleDetailScreen(
 
             // Description
             item {
-                Box(
+                Text(
+                    text = title.description.ifBlank { stringResource(R.string.no_description) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (title.description.isBlank()) {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    } else {
+                        MaterialTheme.colorScheme.onBackground
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(1.5.dp, palette.border.copy(alpha = 0.5f))
-                        .background(palette.surface)
-                        .padding(12.dp)
-                ) {
-                    Text(
-                        text = title.description.ifBlank { stringResource(R.string.no_description) },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = if (title.description.isBlank()) palette.textSecondary else palette.textPrimary
-                    )
-                }
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                )
             }
 
             // Chapters Header + Add Chapter
@@ -389,32 +441,25 @@ fun TitleDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
                         text = "${stringResource(R.string.chapters_header)} (${uiState.chapters.size})",
-                        style = MaterialTheme.typography.titleLarge,
-                        color = palette.accent,
-                        modifier = Modifier.weight(1f)
+                        style = MaterialTheme.typography.titleLarge
                     )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    RetroOutlinedButton(
-                        onClick = { showAddChapterDialog = true },
-                        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                    OutlinedButton(
+                        onClick = { showAddChapterSheet = true },
                         modifier = Modifier.testTag("add_chapter_button")
                     ) {
                         Icon(
                             imageVector = Icons.Filled.Add,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text(
-                            text = stringResource(R.string.add_chapter),
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(stringResource(R.string.add_chapter))
                     }
                 }
             }
@@ -424,7 +469,8 @@ fun TitleDetailScreen(
                     Text(
                         text = stringResource(R.string.no_chapters_yet),
                         style = MaterialTheme.typography.bodyMedium,
-                        color = palette.textSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp)
                     )
                 }
             } else {
@@ -432,10 +478,8 @@ fun TitleDetailScreen(
                     items = uiState.chapters,
                     key = { it.id }
                 ) { chapter ->
-                    val isCurrent = chapter.id == continueChapterId && !chapter.isRead
-                    LevelSelectChapterRow(
+                    ChapterRow(
                         chapter = chapter,
-                        isCurrentLevel = isCurrent,
                         onOpen = { onOpenChapter(chapter.id) },
                         onToggleRead = { viewModel.toggleChapterRead(chapter) },
                         onDelete = { viewModel.deleteChapter(chapter) }
@@ -445,22 +489,81 @@ fun TitleDetailScreen(
         }
     }
 
-    if (showAddChapterDialog) {
-        RetroImportSourceDialog(
-            onDismiss = { showAddChapterDialog = false },
-            onPickArchive = {
-                archiveLauncher.launch(
-                    arrayOf(
-                        "application/zip",
-                        "application/x-cbz",
-                        "application/vnd.comicbook+zip",
-                        "application/octet-stream",
-                        "*/*"
-                    )
+    if (showAddChapterSheet) {
+        ModalBottomSheet(
+            onDismissRequest = { showAddChapterSheet = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 8.dp)
+                    .padding(bottom = 28.dp)
+            ) {
+                Text(
+                    text = stringResource(R.string.add_chapter),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.padding(bottom = 12.dp)
                 )
-            },
-            onPickFolder = { folderLauncher.launch(null) }
-        )
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            showAddChapterSheet = false
+                            archiveLauncher.launch(
+                                arrayOf(
+                                    "application/zip",
+                                    "application/x-cbz",
+                                    "application/vnd.comicbook+zip",
+                                    "application/octet-stream",
+                                    "*/*"
+                                )
+                            )
+                        }
+                        .testTag("add_chapter_cbz")
+                ) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.import_cbz_zip)) },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Filled.Archive,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    )
+                }
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surfaceContainer,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(16.dp))
+                        .clickable {
+                            showAddChapterSheet = false
+                            folderLauncher.launch(null)
+                        }
+                        .testTag("add_chapter_folder")
+                ) {
+                    ListItem(
+                        headlineContent = { Text(stringResource(R.string.import_folder)) },
+                        leadingContent = {
+                            Icon(
+                                imageVector = Icons.Filled.CreateNewFolder,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                        },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+                    )
+                }
+            }
+        }
     }
 
     if (showEditDialog && title != null) {
@@ -477,43 +580,27 @@ fun TitleDetailScreen(
     if (showDeleteConfirm && title != null) {
         AlertDialog(
             onDismissRequest = { showDeleteConfirm = false },
-            containerColor = palette.surface,
-            titleContentColor = palette.textPrimary,
-            textContentColor = palette.textPrimary,
-            title = {
-                Text(
-                    text = stringResource(R.string.delete_title_confirm_title),
-                    style = MaterialTheme.typography.headlineSmall
-                )
-            },
+            title = { Text(stringResource(R.string.delete_title_confirm_title)) },
             text = {
-                Text(
-                    text = stringResource(R.string.delete_title_confirm_body, title.title),
-                    style = MaterialTheme.typography.bodyMedium
-                )
+                Text(stringResource(R.string.delete_title_confirm_body, title.title))
             },
             confirmButton = {
-                RetroButton(
+                Button(
                     onClick = {
                         showDeleteConfirm = false
                         viewModel.deleteTitle(onDeleted = onBack)
                     },
-                    containerColor = palette.error,
-                    contentColor = palette.onAccent,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error
+                    ),
                     modifier = Modifier.testTag("confirm_delete_title_button")
                 ) {
-                    Text(
-                        text = stringResource(R.string.btn_delete),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                    Text(stringResource(R.string.btn_delete))
                 }
             },
             dismissButton = {
-                RetroOutlinedButton(onClick = { showDeleteConfirm = false }) {
-                    Text(
-                        text = stringResource(R.string.btn_cancel),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                TextButton(onClick = { showDeleteConfirm = false }) {
+                    Text(stringResource(R.string.btn_cancel))
                 }
             }
         )
@@ -521,78 +608,64 @@ fun TitleDetailScreen(
 }
 
 @Composable
-private fun LevelSelectChapterRow(
+private fun ChapterRow(
     chapter: ChapterEntity,
-    isCurrentLevel: Boolean,
     onOpen: () -> Unit,
     onToggleRead: () -> Unit,
     onDelete: () -> Unit
 ) {
-    val palette = LocalRetroPalette.current
-    val borderColor = when {
-        isCurrentLevel -> palette.accent
-        chapter.isRead -> palette.border.copy(alpha = 0.55f)
-        else -> palette.border
-    }
-
-    RetroBox(
+    Surface(
+        onClick = onOpen,
+        shape = RoundedCornerShape(14.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("chapter_item_${chapter.id}"),
-        backgroundColor = if (isCurrentLevel) palette.surfaceElevated else palette.surface,
-        borderColor = borderColor,
-        shadowColor = palette.hardShadow
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+            .testTag("chapter_item_${chapter.id}")
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onOpen)
-                .padding(horizontal = 10.dp, vertical = 10.dp)
-        ) {
+        Column {
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 14.dp, end = 6.dp, top = 10.dp, bottom = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                // Level marker button: ★ for read, ► for current, [ ] for unread
-                Box(
-                    modifier = Modifier
-                        .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                        .border(
-                            1.5.dp,
-                            when {
-                                chapter.isRead -> palette.accent
-                                isCurrentLevel -> palette.textPrimary
-                                else -> palette.border.copy(alpha = 0.5f)
-                            }
-                        )
-                        .background(palette.background)
-                        .clickable(onClick = onToggleRead)
-                        .testTag("chapter_read_toggle_${chapter.id}"),
-                    contentAlignment = Alignment.Center
+                IconButton(
+                    onClick = onToggleRead,
+                    modifier = Modifier.testTag("chapter_read_toggle_${chapter.id}")
                 ) {
-                    val marker = when {
-                        chapter.isRead -> "★"
-                        isCurrentLevel -> "►"
-                        else -> "·"
-                    }
-                    Text(
-                        text = marker,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = when {
-                            chapter.isRead -> palette.accent
-                            isCurrentLevel -> palette.textPrimary
-                            else -> palette.textSecondary
+                    Icon(
+                        imageVector = if (chapter.isRead) {
+                            Icons.Filled.CheckCircle
+                        } else {
+                            Icons.Outlined.RadioButtonUnchecked
+                        },
+                        contentDescription = if (chapter.isRead) {
+                            stringResource(R.string.mark_unread_cd)
+                        } else {
+                            stringResource(R.string.mark_read_cd)
+                        },
+                        tint = if (chapter.isRead) {
+                            MaterialTheme.colorScheme.tertiary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
                         }
                     )
                 }
 
-                Spacer(modifier = Modifier.width(10.dp))
-
-                Column(modifier = Modifier.weight(1f)) {
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp)
+                ) {
                     Text(
                         text = chapter.name,
                         style = MaterialTheme.typography.titleMedium,
-                        color = if (chapter.isRead) palette.textSecondary else palette.textPrimary,
+                        color = if (chapter.isRead) {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        } else {
+                            MaterialTheme.colorScheme.onSurface
+                        },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -609,7 +682,7 @@ private fun LevelSelectChapterRow(
                     Text(
                         text = subtitle,
                         style = MaterialTheme.typography.bodySmall,
-                        color = palette.textSecondary
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -620,19 +693,22 @@ private fun LevelSelectChapterRow(
                     Icon(
                         imageVector = Icons.Outlined.DeleteOutline,
                         contentDescription = stringResource(R.string.btn_delete),
-                        tint = palette.textSecondary
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
             }
 
             if (!chapter.isRead && chapter.lastReadPage > 0 && chapter.pageCount > 1) {
-                Spacer(modifier = Modifier.height(6.dp))
-                SegmentedPixelProgressBar(
-                    progress = ((chapter.lastReadPage + 1).toFloat() / chapter.pageCount.toFloat()).coerceIn(0f, 1f),
-                    segments = 10,
-                    fillColor = palette.accent,
-                    segmentHeight = 6.dp,
-                    modifier = Modifier.fillMaxWidth()
+                LinearProgressIndicator(
+                    progress = {
+                        ((chapter.lastReadPage + 1).toFloat() / chapter.pageCount.toFloat())
+                            .coerceIn(0f, 1f)
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.5.dp),
+                    color = MaterialTheme.colorScheme.primary,
+                    trackColor = MaterialTheme.colorScheme.surfaceContainerHigh
                 )
             }
         }
@@ -645,7 +721,6 @@ private fun EditTitleDialog(
     onDismiss: () -> Unit,
     onSave: (String, String, String, ReadingStatus) -> Unit
 ) {
-    val palette = LocalRetroPalette.current
     var name by remember(title) { mutableStateOf(title.title) }
     var description by remember(title) { mutableStateOf(title.description) }
     var genres by remember(title) { mutableStateOf(title.genres) }
@@ -653,15 +728,7 @@ private fun EditTitleDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = palette.surface,
-        titleContentColor = palette.textPrimary,
-        textContentColor = palette.textPrimary,
-        title = {
-            Text(
-                text = stringResource(R.string.edit_title_dialog),
-                style = MaterialTheme.typography.headlineSmall
-            )
-        },
+        title = { Text(stringResource(R.string.edit_title_dialog)) },
         text = {
             Column(
                 modifier = Modifier
@@ -693,40 +760,33 @@ private fun EditTitleDialog(
                 )
                 Text(
                     text = stringResource(R.string.field_status),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent
+                    style = MaterialTheme.typography.labelLarge
                 )
                 Row(
                     modifier = Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     ReadingStatus.entries.forEach { itemStatus ->
-                        RetroChoiceChip(
-                            label = itemStatus.displayLabel(),
+                        FilterChip(
                             selected = status == itemStatus,
-                            onClick = { status = itemStatus }
+                            onClick = { status = itemStatus },
+                            label = { Text(itemStatus.displayLabel()) }
                         )
                     }
                 }
             }
         },
         confirmButton = {
-            RetroButton(
+            Button(
                 onClick = { onSave(name, description, genres, status) },
                 modifier = Modifier.testTag("save_title_edit_button")
             ) {
-                Text(
-                    text = stringResource(R.string.btn_save),
-                    style = MaterialTheme.typography.labelLarge
-                )
+                Text(stringResource(R.string.btn_save))
             }
         },
         dismissButton = {
-            RetroOutlinedButton(onClick = onDismiss) {
-                Text(
-                    text = stringResource(R.string.btn_cancel),
-                    style = MaterialTheme.typography.labelLarge
-                )
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.btn_cancel))
             }
         }
     )

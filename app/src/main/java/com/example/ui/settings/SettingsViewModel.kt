@@ -5,9 +5,8 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.example.data.model.LibraryViewStyle
+import com.example.data.model.AppThemeMode
 import com.example.data.model.ReaderMode
-import com.example.data.model.RetroPalette
 import com.example.data.preferences.SettingsRepository
 import com.example.data.preferences.UserSettings
 import com.example.data.storage.LocalFileImporter
@@ -28,45 +27,9 @@ class SettingsViewModel(
         initialValue = UserSettings()
     )
 
-    fun setRetroPalette(palette: RetroPalette) {
+    fun setThemeMode(mode: AppThemeMode) {
         viewModelScope.launch {
-            settingsRepository.setRetroPalette(palette)
-        }
-    }
-
-    fun setLibraryViewStyle(style: LibraryViewStyle) {
-        viewModelScope.launch {
-            settingsRepository.setLibraryViewStyle(style)
-        }
-    }
-
-    fun setCrtScanlinesEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setCrtScanlinesEnabled(enabled)
-        }
-    }
-
-    fun setCrtVignetteEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setCrtVignetteEnabled(enabled)
-        }
-    }
-
-    fun setCrtInReaderEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setCrtInReaderEnabled(enabled)
-        }
-    }
-
-    fun setMinimalReaderHud(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setMinimalReaderHud(enabled)
-        }
-    }
-
-    fun setChapterClearBannerEnabled(enabled: Boolean) {
-        viewModelScope.launch {
-            settingsRepository.setChapterClearBannerEnabled(enabled)
+            settingsRepository.setThemeMode(mode)
         }
     }
 

@@ -11,7 +11,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -21,12 +20,10 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +38,11 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
@@ -51,13 +52,20 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ViewDay
+import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -96,12 +104,6 @@ import com.example.data.local.ChapterPageEntity
 import com.example.data.model.DownloadStatus
 import com.example.data.model.ReaderMode
 import com.example.data.model.ReadingDirection
-import com.example.ui.components.PixelLoadingBar
-import com.example.ui.components.RetroBox
-import com.example.ui.components.RetroButton
-import com.example.ui.components.RetroOutlinedButton
-import com.example.ui.components.SegmentedPixelProgressBar
-import com.example.ui.theme.LocalRetroPalette
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -115,7 +117,6 @@ fun ReaderScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
-    val palette = LocalRetroPalette.current
 
     var showHud by remember { mutableStateOf(true) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
@@ -152,7 +153,7 @@ fun ReaderScreen(
         }
     }
 
-    // Prefetch upcoming 3 pages
+    // Prefetch upcoming 3 pages with headers & cache enabled
     LaunchedEffect(uiState.currentPage, uiState.pages, uiState.sourceBaseUrl, uiState.userAgent) {
         val pages = uiState.pages
         if (pages.isEmpty()) return@LaunchedEffect
@@ -173,11 +174,14 @@ fun ReaderScreen(
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(Color(0xFF06080A))
+            .background(Color(0xFF08090C))
             .onSizeChanged { containerSize = it }
     ) {
         if (uiState.isLoading) {
-            PixelLoadingBar(modifier = Modifier.align(Alignment.Center))
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.align(Alignment.Center)
+            )
             return@Box
         }
 
@@ -192,44 +196,35 @@ fun ReaderScreen(
                 Icon(
                     imageVector = Icons.Filled.CloudOff,
                     contentDescription = null,
-                    tint = palette.error,
-                    modifier = Modifier.size(44.dp)
+                    tint = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.size(48.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
                     text = uiState.errorMessage.orEmpty(),
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
+                    color = Color.White,
                     textAlign = TextAlign.Center
                 )
                 Spacer(modifier = Modifier.height(16.dp))
-                RetroButton(onClick = viewModel::retryOnlineLoad) {
-                    Text(
-                        text = stringResource(R.string.btn_retry),
-                        style = MaterialTheme.typography.labelLarge
-                    )
+                Button(onClick = viewModel::retryOnlineLoad) {
+                    Text(stringResource(R.string.btn_retry))
                 }
                 if (uiState.errorWebViewUrl != null) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    RetroOutlinedButton(onClick = viewModel::openInWebViewAndRetry) {
+                    FilledTonalButton(onClick = viewModel::openInWebViewAndRetry) {
                         Icon(
                             imageVector = Icons.Filled.Language,
                             contentDescription = null,
-                            modifier = Modifier.size(16.dp)
+                            modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(
-                            text = stringResource(R.string.open_source_webview),
-                            style = MaterialTheme.typography.labelSmall
-                        )
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(stringResource(R.string.open_source_webview))
                     }
                 }
-                Spacer(modifier = Modifier.height(10.dp))
-                RetroOutlinedButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.screen_back_label),
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                Spacer(modifier = Modifier.height(8.dp))
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.back_cd), color = Color(0xFFB4BAC8))
                 }
             }
             return@Box
@@ -245,15 +240,11 @@ fun ReaderScreen(
             ) {
                 Text(
                     text = stringResource(R.string.empty_filter_title),
-                    style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary
+                    color = Color.White
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                RetroOutlinedButton(onClick = onBack) {
-                    Text(
-                        text = stringResource(R.string.screen_back_label),
-                        style = MaterialTheme.typography.labelSmall
-                    )
+                TextButton(onClick = onBack) {
+                    Text(stringResource(R.string.back_cd))
                 }
             }
             return@Box
@@ -272,6 +263,7 @@ fun ReaderScreen(
             initialFirstVisibleItemIndex = uiState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
         )
 
+        // Reset zoom and sync page when chapter changes
         LaunchedEffect(uiState.chapterKey) {
             scale = 1f
             offset = Offset.Zero
@@ -280,6 +272,7 @@ fun ReaderScreen(
             lazyListState.scrollToItem(target)
         }
 
+        // Sync scroll positions when switching reader mode
         LaunchedEffect(uiState.readerMode) {
             scale = 1f
             offset = Offset.Zero
@@ -291,6 +284,7 @@ fun ReaderScreen(
             }
         }
 
+        // Observe settled page in Paged mode
         LaunchedEffect(pagerState, uiState.readerMode) {
             if (uiState.readerMode == ReaderMode.PAGED) {
                 snapshotFlow { pagerState.settledPage }
@@ -303,6 +297,7 @@ fun ReaderScreen(
             }
         }
 
+        // Observe first visible item in Vertical Strip mode
         LaunchedEffect(lazyListState, uiState.readerMode) {
             if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
                 snapshotFlow { lazyListState.firstVisibleItemIndex }
@@ -377,7 +372,7 @@ fun ReaderScreen(
 
         val aspectRatioCache = remember(uiState.chapterKey) { mutableStateMapOf<Int, Float>() }
 
-        // Clean Reader Pages Area (NO overlays on pages!)
+        // Main Reader Content Surface with multi-touch pinch-zoom + edge taps
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -471,27 +466,31 @@ fun ReaderScreen(
                                     verticalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     if (hasNextChapter) {
-                                        RetroButton(
+                                        Button(
                                             onClick = viewModel::loadNextChapter,
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .testTag("reader_end_next_chapter")
                                         ) {
-                                            Text(
-                                                text = stringResource(R.string.reader_next_chapter),
-                                                style = MaterialTheme.typography.labelLarge
+                                            Text(stringResource(R.string.reader_next_chapter))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                                contentDescription = null
                                             )
                                         }
                                     }
                                     if (hasPrevChapter) {
-                                        RetroOutlinedButton(
+                                        OutlinedButton(
                                             onClick = viewModel::loadPrevChapter,
                                             modifier = Modifier.fillMaxWidth()
                                         ) {
-                                            Text(
-                                                text = stringResource(R.string.reader_prev_chapter),
-                                                style = MaterialTheme.typography.labelLarge
+                                            Icon(
+                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                                contentDescription = null
                                             )
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(stringResource(R.string.reader_prev_chapter))
                                         }
                                     }
                                 }
@@ -521,17 +520,36 @@ fun ReaderScreen(
             }
         }
 
-        // Minimal HUD mode: leaves ONLY page number when showHud == true
-        if (showHud && uiState.minimalHud) {
-            Box(
+        // End-of-chapter "Next chapter" button in Paged mode when HUD is hidden
+        if (!showHud && uiState.readerMode == ReaderMode.PAGED &&
+            uiState.currentPage >= pages.lastIndex && hasNextChapter
+        ) {
+            FilledTonalButton(
+                onClick = viewModel::loadNextChapter,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(bottom = 16.dp)
+                    .testTag("reader_paged_end_next_chapter")
+            ) {
+                Text(stringResource(R.string.reader_next_chapter))
+                Spacer(modifier = Modifier.width(4.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                    contentDescription = null
+                )
+            }
+        }
+
+        // Subtle always-on minimal page counter pill when HUD is hidden
+        if (!showHud) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = Color.Black.copy(alpha = 0.55f),
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(12.dp)
-                    .border(2.dp, palette.border)
-                    .background(palette.background.copy(alpha = 0.92f))
-                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                    .testTag("reader_minimal_page_counter")
             ) {
                 Text(
                     text = stringResource(
@@ -540,208 +558,111 @@ fun ReaderScreen(
                         pages.size
                     ),
                     style = MaterialTheme.typography.labelMedium,
-                    color = palette.accent
+                    color = Color.White,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                 )
             }
         }
 
-        // Full Game Top HUD
+        // Top HUD Overlay
         AnimatedVisibility(
-            visible = showHud && !uiState.minimalHud,
+            visible = showHud,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            val hpProgress = if (pages.isNotEmpty()) {
-                ((uiState.currentPage + 1).toFloat() / pages.size.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-            val levelStr = remember(uiState.chapterNumber) {
-                val n = uiState.chapterNumber
-                if (n % 1f == 0f) {
-                    n.toInt().toString().padStart(2, '0')
-                } else {
-                    n.toString()
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.background.copy(alpha = 0.94f))
-                    .windowInsetsPadding(WindowInsets.statusBars)
+            Surface(
+                color = Color(0xE6101218),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                        .windowInsetsPadding(WindowInsets.statusBars)
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
+                    IconButton(
+                        onClick = {
+                            viewModel.persistCurrentProgressSyncSafe()
+                            onBack()
+                        },
+                        modifier = Modifier.testTag("reader_back_button")
                     ) {
-                        Box(
-                            modifier = Modifier
-                                .defaultMinSize(minHeight = 48.dp)
-                                .border(2.dp, palette.border)
-                                .background(palette.surface)
-                                .clickable {
-                                    viewModel.persistCurrentProgressSyncSafe()
-                                    onBack()
-                                }
-                                .padding(horizontal = 10.dp, vertical = 10.dp)
-                                .testTag("reader_back_button"),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = stringResource(R.string.screen_back_label),
-                                style = MaterialTheme.typography.titleSmall,
-                                color = palette.accent
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = displayTitle,
-                                style = MaterialTheme.typography.titleMedium,
-                                color = palette.textPrimary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                            Text(
-                                text = displayChapter,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.textSecondary,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.width(8.dp))
-
-                        Box(
-                            modifier = Modifier
-                                .border(2.dp, palette.accent)
-                                .background(palette.surfaceElevated)
-                                .padding(horizontal = 8.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.reader_level_fmt, levelStr),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = palette.accent
-                            )
-                        }
-                    }
-
-                    // HP bar (chapter page progress)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "HP",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.textPrimary,
-                            modifier = Modifier.width(22.dp)
-                        )
-                        SegmentedPixelProgressBar(
-                            progress = hpProgress,
-                            segments = 14,
-                            fillColor = palette.textPrimary,
-                            segmentHeight = 8.dp,
-                            modifier = Modifier.weight(1f)
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.back_cd),
+                            tint = Color.White
                         )
                     }
 
-                    // Thin XP bar (title completion progress)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 8.dp)
                     ) {
                         Text(
-                            text = "XP",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = palette.accent,
-                            modifier = Modifier.width(22.dp)
+                            text = displayTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(5.dp)
-                                .border(1.dp, palette.border.copy(alpha = 0.7f))
-                                .background(palette.surface)
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth(uiState.titleProgress.coerceIn(0f, 1f))
-                                    .height(5.dp)
-                                    .background(palette.accent)
-                            )
-                        }
+                        Text(
+                            text = displayChapter,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color(0xFFB4BAC8),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFF232836)
+                    ) {
+                        Text(
+                            text = stringResource(
+                                R.string.reader_page_fmt,
+                                uiState.currentPage + 1,
+                                pages.size
+                            ),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
-
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(palette.border)
-                )
             }
         }
 
-        // Full Game Bottom HUD
+        // Bottom HUD Overlay
         AnimatedVisibility(
-            visible = showHud && !uiState.minimalHud,
+            visible = showHud,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(palette.background.copy(alpha = 0.94f))
+            Surface(
+                color = Color(0xE6101218),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(2.dp)
-                        .background(palette.border)
-                )
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .border(2.dp, palette.accent)
-                                .background(palette.surface)
-                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                    if (pages.size > 1) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth()
                         ) {
                             Text(
-                                text = stringResource(
-                                    R.string.reader_page_fmt,
-                                    uiState.currentPage + 1,
-                                    pages.size
-                                ),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = palette.accent
+                                text = "1",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFB4BAC8)
                             )
-                        }
-
-                        if (pages.size > 1) {
-                            Spacer(modifier = Modifier.width(8.dp))
                             Slider(
                                 value = uiState.currentPage.toFloat(),
                                 onValueChange = { value ->
@@ -749,24 +670,29 @@ fun ReaderScreen(
                                 },
                                 valueRange = 0f..(pages.size - 1).toFloat(),
                                 colors = SliderDefaults.colors(
-                                    thumbColor = palette.accent,
-                                    activeTrackColor = palette.textPrimary,
-                                    inactiveTrackColor = palette.surfaceElevated
+                                    thumbColor = MaterialTheme.colorScheme.primary,
+                                    activeTrackColor = MaterialTheme.colorScheme.primary
                                 ),
                                 modifier = Modifier
                                     .weight(1f)
+                                    .padding(horizontal = 8.dp)
                                     .testTag("reader_page_slider")
+                            )
+                            Text(
+                                text = pages.size.toString(),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color(0xFFB4BAC8)
                             )
                         }
                     }
 
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        RetroOutlinedButton(
+                        FilledTonalButton(
                             onClick = viewModel::toggleReaderMode,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("reader_mode_toggle")
@@ -778,24 +704,22 @@ fun ReaderScreen(
                                     Icons.Filled.MenuBook
                                 },
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
                                     stringResource(R.string.reader_mode_vertical)
                                 } else {
                                     stringResource(R.string.reader_mode_paged)
                                 },
-                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
 
-                        RetroOutlinedButton(
+                        FilledTonalButton(
                             onClick = viewModel::toggleReadingDirection,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .weight(1f)
                                 .testTag("reader_direction_toggle")
@@ -803,16 +727,15 @@ fun ReaderScreen(
                             Icon(
                                 imageVector = Icons.Filled.SwapHoriz,
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(4.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = if (uiState.readingDirection == ReadingDirection.LTR) {
                                     stringResource(R.string.reader_dir_ltr)
                                 } else {
                                     stringResource(R.string.reader_dir_rtl)
                                 },
-                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -820,17 +743,17 @@ fun ReaderScreen(
                     }
 
                     if (uiState.isOnlineChapter) {
+                        Spacer(modifier = Modifier.height(6.dp))
                         val task = uiState.chapterDownloadTask
                         val isBusy = task != null &&
                             (task.status == DownloadStatus.QUEUED || task.status == DownloadStatus.DOWNLOADING)
-                        RetroOutlinedButton(
+                        OutlinedButton(
                             onClick = {
                                 runWithNotificationPermission {
                                     viewModel.downloadCurrentOnlineChapter()
                                 }
                             },
                             enabled = !uiState.isChapterDownloaded && !isBusy,
-                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .testTag("reader_download_chapter")
@@ -842,9 +765,9 @@ fun ReaderScreen(
                                     Icons.Filled.Download
                                 },
                                 contentDescription = null,
-                                modifier = Modifier.size(16.dp)
+                                modifier = Modifier.size(18.dp)
                             )
-                            Spacer(modifier = Modifier.width(6.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = when {
                                     uiState.isChapterDownloaded -> stringResource(R.string.chapter_downloaded)
@@ -858,7 +781,6 @@ fun ReaderScreen(
                                         stringResource(R.string.download_status_queued)
                                     else -> stringResource(R.string.reader_download_chapter)
                                 },
-                                style = MaterialTheme.typography.labelSmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -866,83 +788,33 @@ fun ReaderScreen(
                     }
 
                     if (hasPrevChapter || hasNextChapter) {
+                        Spacer(modifier = Modifier.height(4.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            RetroOutlinedButton(
+                            TextButton(
                                 onClick = viewModel::loadPrevChapter,
                                 enabled = hasPrevChapter,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("reader_prev_chapter")
+                                modifier = Modifier.testTag("reader_prev_chapter")
                             ) {
-                                Text(
-                                    text = stringResource(R.string.reader_prev_chapter),
-                                    style = MaterialTheme.typography.labelSmall
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
+                                    contentDescription = null
                                 )
+                                Text(stringResource(R.string.reader_prev_chapter))
                             }
-                            RetroButton(
+                            TextButton(
                                 onClick = viewModel::loadNextChapter,
                                 enabled = hasNextChapter,
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .testTag("reader_next_chapter")
+                                modifier = Modifier.testTag("reader_next_chapter")
                             ) {
-                                Text(
-                                    text = stringResource(R.string.reader_next_chapter),
-                                    style = MaterialTheme.typography.labelSmall
+                                Text(stringResource(R.string.reader_next_chapter))
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                    contentDescription = null
                                 )
                             }
-                        }
-                    }
-                }
-            }
-        }
-
-        // Non-blocking CHAPTER CLEAR! reward banner
-        AnimatedVisibility(
-            visible = uiState.activeRewardBanner != null,
-            enter = fadeIn() + slideInVertically { -it },
-            exit = fadeOut() + slideOutVertically { -it },
-            modifier = Modifier
-                .align(Alignment.TopCenter)
-                .windowInsetsPadding(WindowInsets.statusBars)
-                .padding(top = if (showHud && !uiState.minimalHud) 104.dp else 16.dp, start = 20.dp, end = 20.dp)
-        ) {
-            uiState.activeRewardBanner?.let { reward ->
-                RetroBox(
-                    backgroundColor = palette.surfaceElevated,
-                    borderColor = palette.accent,
-                    shadowColor = palette.hardShadow,
-                    modifier = Modifier.testTag("chapter_clear_banner")
-                ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(
-                            text = stringResource(R.string.reader_chapter_clear),
-                            style = MaterialTheme.typography.headlineSmall,
-                            color = palette.accent,
-                            textAlign = TextAlign.Center
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "${stringResource(R.string.reader_xp_reward_fmt, reward.xpEarned)}  •  LV ${reward.level}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = palette.textPrimary
-                        )
-                        if (reward.unlockedAchievements.isNotEmpty()) {
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "★ ${reward.unlockedAchievements.joinToString(", ")}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = palette.success,
-                                textAlign = TextAlign.Center
-                            )
                         }
                     }
                 }
@@ -1009,7 +881,7 @@ private fun VerticalStripPageItem(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(ratio)
-            .background(Color(0xFF0A0C10)),
+            .background(Color(0xFF0E1015)),
         contentAlignment = Alignment.Center
     ) {
         if (hasError) {
@@ -1073,7 +945,7 @@ private fun PagedPageItem(
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(Color(0xFF06080A)),
+            .background(Color(0xFF08090C)),
         contentAlignment = Alignment.Center
     ) {
         if (hasError) {
@@ -1114,7 +986,6 @@ private fun PageRetryErrorPlaceholder(
     onRetry: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val palette = LocalRetroPalette.current
     Column(
         modifier = modifier
             .clickable(onClick = onRetry)
@@ -1125,28 +996,25 @@ private fun PageRetryErrorPlaceholder(
         Icon(
             imageVector = Icons.Filled.BrokenImage,
             contentDescription = null,
-            tint = palette.textSecondary,
-            modifier = Modifier.size(38.dp)
+            tint = Color(0xFFB4BAC8),
+            modifier = Modifier.size(40.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.reader_page_load_error),
             style = MaterialTheme.typography.bodyMedium,
-            color = palette.textPrimary,
+            color = Color(0xFFE0E3EB),
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(10.dp))
-        RetroOutlinedButton(onClick = onRetry) {
+        FilledTonalButton(onClick = onRetry) {
             Icon(
                 imageVector = Icons.Filled.Refresh,
                 contentDescription = null,
-                modifier = Modifier.size(16.dp)
+                modifier = Modifier.size(18.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
-            Text(
-                text = stringResource(R.string.btn_retry),
-                style = MaterialTheme.typography.labelLarge
-            )
+            Text(stringResource(R.string.btn_retry))
         }
     }
 }

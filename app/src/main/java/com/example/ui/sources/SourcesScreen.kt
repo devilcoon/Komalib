@@ -1,33 +1,36 @@
 package com.example.ui.sources
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Public
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,17 +49,13 @@ import com.example.data.download.DownloadManager
 import com.example.data.model.DownloadStatus
 import com.example.data.sources.MangaSource
 import com.example.data.sources.SourceRegistry
-import com.example.ui.components.PixelEmptyState
-import com.example.ui.components.RetroBox
-import com.example.ui.components.RetroTopBar
-import com.example.ui.theme.LocalRetroPalette
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SourcesScreen(
     sourceRegistry: SourceRegistry,
     downloadManager: DownloadManager,
-    onBack: () -> Unit,
     onSourceClick: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -66,65 +65,63 @@ fun SourcesScreen(
     }
     var showDownloadsSheet by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
-    val palette = LocalRetroPalette.current
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        containerColor = palette.background,
         topBar = {
-            RetroTopBar(
-                title = stringResource(R.string.sources_title),
-                onBack = onBack,
-                backTestTag = "sources_back_button",
+            TopAppBar(
+                title = {
+                    Text(
+                        text = stringResource(R.string.sources_title),
+                        style = MaterialTheme.typography.headlineMedium
+                    )
+                },
                 actions = {
-                    Box(
-                        modifier = Modifier
-                            .defaultMinSize(minWidth = 48.dp, minHeight = 48.dp)
-                            .border(2.dp, palette.border)
-                            .background(palette.surface)
-                            .clickable { showDownloadsSheet = true }
-                            .padding(horizontal = 8.dp)
-                            .testTag("sources_downloads_button"),
-                        contentAlignment = Alignment.Center
+                    IconButton(
+                        onClick = { showDownloadsSheet = true },
+                        modifier = Modifier.testTag("sources_downloads_button")
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        BadgedBox(
+                            badge = {
+                                if (activeCount > 0) {
+                                    Badge { Text(activeCount.toString()) }
+                                }
+                            }
+                        ) {
                             Icon(
                                 imageVector = Icons.Filled.Download,
-                                contentDescription = stringResource(R.string.downloads_title),
-                                tint = palette.textPrimary,
-                                modifier = Modifier.size(18.dp)
+                                contentDescription = stringResource(R.string.downloads_title)
                             )
-                            if (activeCount > 0) {
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(
-                                    text = activeCount.toString(),
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = palette.accent
-                                )
-                            }
                         }
                     }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.background
+                )
             )
         }
     ) { innerPadding ->
         val sources = sourceRegistry.sources
         if (sources.isEmpty()) {
-            PixelEmptyState(
-                title = stringResource(R.string.sources_title),
-                subtitle = stringResource(R.string.sources_empty),
+            Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-            )
+                    .padding(innerPadding),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.sources_empty),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
         } else {
             LazyColumn(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding)
-                    .windowInsetsPadding(WindowInsets.navigationBars),
+                    .padding(innerPadding),
                 contentPadding = PaddingValues(16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(items = sources, key = { it.id }) { source ->
                     SourceRowCard(
@@ -153,48 +150,47 @@ private fun SourceRowCard(
     source: MangaSource,
     onClick: () -> Unit
 ) {
-    val palette = LocalRetroPalette.current
-    RetroBox(
+    Card(
+        onClick = onClick,
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("source_item_${source.id}"),
-        backgroundColor = palette.surface,
-        borderColor = palette.border,
-        shadowColor = palette.hardShadow
+            .testTag("source_item_${source.id}")
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onClick)
-                .padding(horizontal = 14.dp, vertical = 14.dp),
+                .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .border(2.dp, palette.accent)
-                    .background(palette.background),
-                contentAlignment = Alignment.Center
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.primaryContainer,
+                modifier = Modifier.size(44.dp)
             ) {
-                Icon(
-                    imageVector = Icons.Filled.Public,
-                    contentDescription = null,
-                    tint = palette.accent
-                )
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Public,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
             Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = source.name,
                     style = MaterialTheme.typography.titleMedium,
-                    color = palette.textPrimary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = source.baseUrl,
                     style = MaterialTheme.typography.bodySmall,
-                    color = palette.textSecondary,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -202,7 +198,7 @@ private fun SourceRowCard(
             Icon(
                 imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
                 contentDescription = null,
-                tint = palette.accent
+                tint = MaterialTheme.colorScheme.onSurfaceVariant
             )
         }
     }

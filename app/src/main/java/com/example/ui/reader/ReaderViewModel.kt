@@ -16,7 +16,6 @@ import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
 import com.example.data.network.webViewRecoveryUrl
 import com.example.data.preferences.SettingsRepository
-import com.example.data.repository.ChapterClearReward
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.ComXSource
 import com.example.data.sources.MangaSource
@@ -31,7 +30,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -66,11 +64,6 @@ data class ReaderUiState(
     val chapterKey: String = "",
     val onlineTitleName: String = "",
     val onlineChapterName: String = "",
-    val chapterNumber: Float = 1f,
-    val titleProgress: Float = 0f,
-    val minimalHud: Boolean = false,
-    val chapterClearBannerEnabled: Boolean = true,
-    val activeRewardBanner: ChapterClearReward? = null,
     val sourceBaseUrl: String? = null,
     val userAgent: String? = null,
     val hasPrevOnlineChapter: Boolean = false,
@@ -105,27 +98,14 @@ class ReaderViewModel(
     private var activeOnlineChapters: List<SourceChapter> = emptyList()
     private var activeOnlineChapter: SourceChapter? = null
     private var onlineDownloadObserverJob: Job? = null
-    private var bannerDismissJob: Job? = null
 
     init {
-        viewModelScope.launch {
-            settingsRepository.settingsFlow.collectLatest { settings ->
-                _uiState.update {
-                    it.copy(
-                        minimalHud = settings.minimalReaderHud,
-                        chapterClearBannerEnabled = settings.chapterClearBannerEnabled
-                    )
-                }
-            }
-        }
         viewModelScope.launch {
             val settings = settingsRepository.settingsFlow.first()
             _uiState.update {
                 it.copy(
                     readerMode = settings.defaultReaderMode,
-                    readingDirection = settings.defaultReadingDirection,
-                    minimalHud = settings.minimalReaderHud,
-                    chapterClearBannerEnabled = settings.chapterClearBannerEnabled
+                    readingDirection = settings.defaultReadingDirection
                 )
             }
             when (initialTarget) {
@@ -162,12 +142,6 @@ class ReaderViewModel(
                 sortedChapters[currentIndex + 1].id
             } else null
 
-            val titleProgress = if (sortedChapters.isNotEmpty()) {
-                val readCount = sortedChapters.count { it.isRead }
-                val effective = maxOf(readCount, if (currentIndex >= 0) currentIndex + 1 else 0)
-                (effective.toFloat() / sortedChapters.size.toFloat()).coerceIn(0f, 1f)
-            } else 0f
-
             val pages = repository.observePagesForChapter(chapterId).first()
             val startPage = chapter.lastReadPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
 
@@ -182,9 +156,6 @@ class ReaderViewModel(
                     isLoading = false,
                     isOnlineChapter = false,
                     chapterKey = "local_$chapterId",
-                    chapterNumber = chapter.chapterNumber.takeIf { num -> num > 0f }
-                        ?: ((currentIndex + 1).coerceAtLeast(1)).toFloat(),
-                    titleProgress = titleProgress,
                     sourceBaseUrl = null,
                     userAgent = null,
                     hasPrevOnlineChapter = false,
@@ -194,13 +165,12 @@ class ReaderViewModel(
                 )
             }
 
-            val reward = repository.updateReadingProgress(
+            repository.updateReadingProgress(
                 titleId = chapter.titleId,
                 chapterId = chapter.id,
                 pageIndex = startPage,
                 totalPages = pages.size
             )
-            handleRewardIfPresent(reward)
         }
     }
 
@@ -296,9 +266,6 @@ class ReaderViewModel(
                 val hasPrev = currentIndex > 0
                 val hasNext = currentIndex in 0 until activeOnlineChapters.lastIndex
                 val titleName = activeOnlineDetails?.title.orEmpty()
-                val titleProgress = if (activeOnlineChapters.isNotEmpty() && currentIndex >= 0) {
-                    ((currentIndex + 1).toFloat() / activeOnlineChapters.size.toFloat()).coerceIn(0f, 1f)
-                } else 0f
 
                 _uiState.update {
                     it.copy(
@@ -309,9 +276,6 @@ class ReaderViewModel(
                         chapterKey = "online_${sourceId}_$chapterUrl",
                         onlineTitleName = titleName,
                         onlineChapterName = currentChapter.name,
-                        chapterNumber = currentChapter.number.takeIf { num -> num > 0f }
-                            ?: ((currentIndex + 1).coerceAtLeast(1)).toFloat(),
-                        titleProgress = titleProgress,
                         sourceBaseUrl = source.baseUrl,
                         userAgent = networkClient?.userAgent,
                         hasPrevOnlineChapter = hasPrev,
@@ -323,7 +287,7 @@ class ReaderViewModel(
 
                 val details = activeOnlineDetails
                 persistScope.launch {
-                    val reward = repository.updateOnlineReadingProgress(
+                    repository.updateOnlineReadingProgress(
                         sourceId = sourceId,
                         titleUrl = titleUrl,
                         titleName = details?.title.orEmpty(),
@@ -336,7 +300,6 @@ class ReaderViewModel(
                         pageIndex = startPage,
                         totalPages = pageEntities.size
                     )
-                    handleRewardIfPresent(reward)
                 }
             }.onFailure { err ->
                 _uiState.update {
@@ -347,19 +310,6 @@ class ReaderViewModel(
                         errorWebViewUrl = err.webViewRecoveryUrl()?.first ?: chapterUrl
                     )
                 }
-            }
-        }
-    }
-
-    private fun handleRewardIfPresent(reward: ChapterClearReward?) {
-        if (reward == null) return
-        if (!_uiState.value.chapterClearBannerEnabled) return
-        viewModelScope.launch {
-            bannerDismissJob?.cancel()
-            _uiState.update { it.copy(activeRewardBanner = reward) }
-            bannerDismissJob = launch {
-                delay(1500L)
-                _uiState.update { it.copy(activeRewardBanner = null) }
             }
         }
     }
@@ -500,20 +450,19 @@ class ReaderViewModel(
         if (!state.isOnlineChapter) {
             val chapter = state.chapter ?: return
             persistScope.launch {
-                val reward = repository.updateReadingProgress(
+                repository.updateReadingProgress(
                     titleId = chapter.titleId,
                     chapterId = chapter.id,
                     pageIndex = pageIndex,
                     totalPages = pagesCount
                 )
-                handleRewardIfPresent(reward)
             }
         } else {
             val target = initialTarget as? ReaderTarget.Online ?: return
             val chapter = activeOnlineChapter ?: return
             val details = activeOnlineDetails
             persistScope.launch {
-                val reward = repository.updateOnlineReadingProgress(
+                repository.updateOnlineReadingProgress(
                     sourceId = target.sourceId,
                     titleUrl = activeOnlineTitleUrl ?: target.titleUrl,
                     titleName = details?.title.orEmpty(),
@@ -526,7 +475,6 @@ class ReaderViewModel(
                     pageIndex = pageIndex,
                     totalPages = pagesCount
                 )
-                handleRewardIfPresent(reward)
             }
         }
     }

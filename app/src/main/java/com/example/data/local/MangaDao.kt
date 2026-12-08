@@ -45,7 +45,9 @@ interface MangaDao {
     @Query("DELETE FROM manga_titles WHERE id = :titleId")
     suspend fun deleteTitleById(titleId: Long)
 
-    @Query("UPDATE manga_titles SET status = :status WHERE id = :titleId")
+    @Query(
+        "UPDATE manga_titles SET status = :status WHERE id = :titleId"
+    )
     suspend fun updateTitleStatus(titleId: Long, status: ReadingStatus)
 
     @Query(
@@ -143,40 +145,4 @@ interface MangaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOnlineChapterProgress(progress: OnlineChapterProgressEntity)
-
-    @Query("SELECT * FROM reader_stats WHERE id = 1")
-    fun observeReaderStats(): Flow<ReaderStatsEntity?>
-
-    @Query("SELECT * FROM reader_stats WHERE id = 1")
-    suspend fun getReaderStats(): ReaderStatsEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertReaderStats(stats: ReaderStatsEntity)
-
-    @Query("SELECT * FROM achievements ORDER BY target ASC, id ASC")
-    fun observeAchievements(): Flow<List<AchievementEntity>>
-
-    @Query("SELECT * FROM achievements")
-    suspend fun getAchievements(): List<AchievementEntity>
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertAchievements(achievements: List<AchievementEntity>)
-
-    @Query("SELECT * FROM last_read_session WHERE id = 1")
-    fun observeLastReadSession(): Flow<LastReadSessionEntity?>
-
-    @Query("SELECT * FROM last_read_session WHERE id = 1")
-    suspend fun getLastReadSession(): LastReadSessionEntity?
-
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsertLastReadSession(session: LastReadSessionEntity)
-
-    @Query("DELETE FROM last_read_session")
-    suspend fun clearLastReadSession()
-
-    @Query("SELECT * FROM chapter_xp_log WHERE rewardKey = :rewardKey LIMIT 1")
-    suspend fun getXpLog(rewardKey: String): ChapterXpLogEntity?
-
-    @Insert(onConflict = OnConflictStrategy.IGNORE)
-    suspend fun insertXpLog(entry: ChapterXpLogEntity)
 }
