@@ -3,6 +3,7 @@ package com.example.data.preferences
 import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
@@ -18,6 +19,8 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
 
 data class UserSettings(
     val themeMode: AppThemeMode = AppThemeMode.DARK,
+    val dynamicCoverColorsEnabled: Boolean = true,
+    val blurredCoverBackgroundEnabled: Boolean = true,
     val defaultReaderMode: ReaderMode = ReaderMode.VERTICAL_STRIP,
     val defaultReadingDirection: ReadingDirection = ReadingDirection.LTR,
     val storageFolderUri: String? = null,
@@ -27,6 +30,8 @@ data class UserSettings(
 class SettingsRepository(private val context: Context) {
     private object Keys {
         val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COVER_COLORS = booleanPreferencesKey("dynamic_cover_colors")
+        val BLURRED_COVER_BACKGROUND = booleanPreferencesKey("blurred_cover_background")
         val DEFAULT_READER_MODE = stringPreferencesKey("default_reader_mode")
         val DEFAULT_READING_DIRECTION = stringPreferencesKey("default_reading_direction")
         val STORAGE_FOLDER_URI = stringPreferencesKey("storage_folder_uri")
@@ -48,6 +53,8 @@ class SettingsRepository(private val context: Context) {
 
         UserSettings(
             themeMode = theme,
+            dynamicCoverColorsEnabled = prefs[Keys.DYNAMIC_COVER_COLORS] ?: true,
+            blurredCoverBackgroundEnabled = prefs[Keys.BLURRED_COVER_BACKGROUND] ?: true,
             defaultReaderMode = readerMode,
             defaultReadingDirection = direction,
             storageFolderUri = prefs[Keys.STORAGE_FOLDER_URI],
@@ -78,6 +85,14 @@ class SettingsRepository(private val context: Context) {
 
     suspend fun setThemeMode(mode: AppThemeMode) {
         context.dataStore.edit { it[Keys.THEME_MODE] = mode.name }
+    }
+
+    suspend fun setDynamicCoverColorsEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.DYNAMIC_COVER_COLORS] = enabled }
+    }
+
+    suspend fun setBlurredCoverBackgroundEnabled(enabled: Boolean) {
+        context.dataStore.edit { it[Keys.BLURRED_COVER_BACKGROUND] = enabled }
     }
 
     suspend fun setDefaultReaderMode(mode: ReaderMode) {

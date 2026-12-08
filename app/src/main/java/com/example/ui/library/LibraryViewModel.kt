@@ -4,9 +4,13 @@ import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
+import com.example.data.local.MangaTitleEntity
 import com.example.data.local.MangaTitleWithChapters
+import com.example.data.model.ChapterSourceType
 import com.example.data.model.ReadingStatus
 import com.example.data.model.SortOption
+import com.example.data.palette.CoverColors
+import com.example.data.palette.CoverPaletteManager
 import com.example.data.preferences.SettingsRepository
 import com.example.data.repository.MangaRepository
 import com.example.data.storage.ImportedChapterData
@@ -17,6 +21,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -26,13 +31,16 @@ data class LibraryUiState(
     val searchQuery: String = "",
     val selectedStatus: ReadingStatus? = null,
     val sortOption: SortOption = SortOption.DATE_ADDED_DESC,
+    val dynamicCoverColorsEnabled: Boolean = true,
+    val coverPalettes: Map<String, CoverColors> = emptyMap(),
     val isImporting: Boolean = false,
     val pendingImport: ImportedChapterData? = null
 )
 
 class LibraryViewModel(
     private val repository: MangaRepository,
-    private val settingsRepository: SettingsRepository
+    private val settingsRepository: SettingsRepository,
+    private val coverPaletteManager: CoverPaletteManager
 ) : ViewModel() {
 
     private val searchQuery = MutableStateFlow("")
@@ -44,13 +52,22 @@ class LibraryViewModel(
     private val _events = MutableSharedFlow<String>()
     val events = _events.asSharedFlow()
 
+    private val importAndAppearanceFlow = combine(
+        isImporting,
+        pendingImport,
+        settingsRepository.settingsFlow.map { it.dynamicCoverColorsEnabled },
+        coverPaletteManager.palettesFlow
+    ) { loading, pending, dynamicEnabled, palettes ->
+        AppearanceAndImportState(loading, pending, dynamicEnabled, palettes)
+    }
+
     val uiState: StateFlow<LibraryUiState> = combine(
         repository.allTitlesWithChapters,
         searchQuery,
         selectedStatus,
         sortOption,
-        combine(isImporting, pendingImport) { loading, pending -> loading to pending }
-    ) { allItems, query, status, sort, (loading, pending) ->
+        importAndAppearanceFlow
+    ) { allItems, query, status, sort, extra ->
         val filtered = allItems.filter { item ->
             val matchesQuery = query.isBlank() ||
                 item.title.title.contains(query.trim(), ignoreCase = true) ||
@@ -72,14 +89,23 @@ class LibraryViewModel(
             searchQuery = query,
             selectedStatus = status,
             sortOption = sort,
-            isImporting = loading,
-            pendingImport = pending
+            dynamicCoverColorsEnabled = extra.dynamicCoverColorsEnabled,
+            coverPalettes = extra.coverPalettes,
+            isImporting = extra.isImporting,
+            pendingImport = extra.pendingImport
         )
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5000),
         initialValue = LibraryUiState()
     )
+
+    fun requestCoverPalette(title: MangaTitleEntity) {
+        coverPaletteManager.requestExtraction(
+            titleKey = CoverPaletteManager.localKey(title.id),
+            coverUri = title.coverUri
+        )
+    }
 
     fun onSearchQueryChange(query: String) {
         searchQuery.value = query
@@ -91,6 +117,19 @@ class LibraryViewModel(
 
     fun onSortOptionSelected(option: SortOption) {
         sortOption.value = option
+    }
+
+    fun updateTitleStatus(titleId: Long, status: ReadingStatus) {
+        viewModelScope.launch {
+            repository.updateTitleStatus(titleId, status)
+        }
+    }
+
+    fun deleteTitle(titleId: Long) {
+        viewModelScope.launch {
+            repository.deleteTitle(titleId)
+            _events.emit("Тайтл удалён из библиотеки")
+        }
     }
 
     fun importArchiveUri(uri: Uri) {
@@ -122,11 +161,9 @@ class LibraryViewModel(
 
     fun dismissPendingImport() {
         val pending = pendingImport.value
-        if (pending != null && pending.sourceType == com.example.data.model.ChapterSourceType.ARCHIVE) {
-            // Clean up temporary copied archive if user cancels
+        if (pending != null && pending.sourceType == ChapterSourceType.ARCHIVE) {
             viewModelScope.launch {
                 runCatching {
-                    // Best-effort cleanup only for internal storage
                     java.io.File(pending.sourcePath).takeIf {
                         !pending.sourcePath.startsWith("content://") && it.exists()
                     }?.delete()
@@ -188,13 +225,21 @@ class LibraryViewModel(
         }
     }
 
+    private data class AppearanceAndImportState(
+        val isImporting: Boolean,
+        val pendingImport: ImportedChapterData?,
+        val dynamicCoverColorsEnabled: Boolean,
+        val coverPalettes: Map<String, CoverColors>
+    )
+
     class Factory(
         private val repository: MangaRepository,
-        private val settingsRepository: SettingsRepository
+        private val settingsRepository: SettingsRepository,
+        private val coverPaletteManager: CoverPaletteManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return LibraryViewModel(repository, settingsRepository) as T
+            return LibraryViewModel(repository, settingsRepository, coverPaletteManager) as T
         }
     }
 }

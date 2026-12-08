@@ -15,6 +15,8 @@ import com.example.data.network.ChapterNotFoundException
 import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
 import com.example.data.network.webViewRecoveryUrl
+import com.example.data.palette.CoverColors
+import com.example.data.palette.CoverPaletteManager
 import com.example.data.preferences.SettingsRepository
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.ComXSource
@@ -70,6 +72,8 @@ data class ReaderUiState(
     val hasNextOnlineChapter: Boolean = false,
     val isChapterDownloaded: Boolean = false,
     val chapterDownloadTask: DownloadTaskEntity? = null,
+    val coverColors: CoverColors? = null,
+    val dynamicCoverColorsEnabled: Boolean = true,
     val errorMessage: String? = null,
     val errorWebViewUrl: String? = null
 )
@@ -81,7 +85,8 @@ class ReaderViewModel(
     private val sourceRegistry: SourceRegistry? = null,
     private val networkClient: NetworkClient? = null,
     private val downloadManager: DownloadManager? = null,
-    private val onlineReaderSessionCache: OnlineReaderSessionCache? = null
+    private val onlineReaderSessionCache: OnlineReaderSessionCache? = null,
+    private val coverPaletteManager: CoverPaletteManager? = null
 ) : ViewModel() {
 
     private val persistScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -98,14 +103,36 @@ class ReaderViewModel(
     private var activeOnlineChapters: List<SourceChapter> = emptyList()
     private var activeOnlineChapter: SourceChapter? = null
     private var onlineDownloadObserverJob: Job? = null
+    private var activePaletteKey: String? = null
 
     init {
+        viewModelScope.launch {
+            settingsRepository.settingsFlow.collectLatest { settings ->
+                _uiState.update {
+                    it.copy(dynamicCoverColorsEnabled = settings.dynamicCoverColorsEnabled)
+                }
+            }
+        }
+
+        coverPaletteManager?.let { manager ->
+            viewModelScope.launch {
+                manager.palettesFlow.collectLatest { palettes ->
+                    val key = activePaletteKey ?: return@collectLatest
+                    val colors = palettes[key]
+                    if (colors != null) {
+                        _uiState.update { it.copy(coverColors = colors) }
+                    }
+                }
+            }
+        }
+
         viewModelScope.launch {
             val settings = settingsRepository.settingsFlow.first()
             _uiState.update {
                 it.copy(
                     readerMode = settings.defaultReaderMode,
-                    readingDirection = settings.defaultReadingDirection
+                    readingDirection = settings.defaultReadingDirection,
+                    dynamicCoverColorsEnabled = settings.dynamicCoverColorsEnabled
                 )
             }
             when (initialTarget) {
@@ -116,6 +143,20 @@ class ReaderViewModel(
                     chapterUrl = initialTarget.chapterUrl
                 )
             }
+        }
+    }
+
+    private fun activatePalette(titleKey: String, coverUri: String?, sourceBaseUrl: String? = null) {
+        activePaletteKey = titleKey
+        val cached = coverPaletteManager?.getCached(titleKey, coverUri)
+        if (cached != null) {
+            _uiState.update { it.copy(coverColors = cached) }
+        } else if (!coverUri.isNullOrBlank()) {
+            coverPaletteManager?.requestExtraction(
+                titleKey = titleKey,
+                coverUri = coverUri,
+                sourceBaseUrl = sourceBaseUrl
+            )
         }
     }
 
@@ -131,7 +172,26 @@ class ReaderViewModel(
             }
 
             val titleWithChapters = repository.observeTitleWithChapters(chapter.titleId).first()
+            val title = titleWithChapters?.title
+            if (!chapter.downloaded &&
+                title?.sourceId != null &&
+                !title.sourceUrl.isNullOrBlank() &&
+                !chapter.sourceChapterUrl.isNullOrBlank()
+            ) {
+                loadOnlineChapter(
+                    sourceId = title.sourceId,
+                    titleUrl = title.sourceUrl,
+                    chapterUrl = chapter.sourceChapterUrl
+                )
+                return@launch
+            }
+
+            val isOnlineTitle = title?.sourceId != null
             val sortedChapters = titleWithChapters?.chapters?.sortedWith { a, b ->
+                if (isOnlineTitle) {
+                    val orderCmp = a.sortOrder.compareTo(b.sortOrder)
+                    if (orderCmp != 0) return@sortedWith orderCmp
+                }
                 val numCmp = a.chapterNumber.compareTo(b.chapterNumber)
                 if (numCmp != 0) numCmp else NaturalOrderComparator.compare(a.name, b.name)
             }.orEmpty()
@@ -145,9 +205,16 @@ class ReaderViewModel(
             val pages = repository.observePagesForChapter(chapterId).first()
             val startPage = chapter.lastReadPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
 
+            if (title != null) {
+                activatePalette(
+                    titleKey = CoverPaletteManager.localKey(title.id),
+                    coverUri = title.coverUri
+                )
+            }
+
             _uiState.update {
                 it.copy(
-                    title = titleWithChapters?.title,
+                    title = title,
                     chapter = chapter,
                     pages = pages,
                     currentPage = startPage,
@@ -212,8 +279,33 @@ class ReaderViewModel(
 
             runCatching {
                 val seed = onlineReaderSessionCache?.get(sourceId, titleUrl)
-                val details = activeOnlineDetails ?: seed?.details
-                val existingChapters = activeOnlineChapters.ifEmpty { seed?.chapters.orEmpty() }
+                val roomTitle = if (activeOnlineDetails == null && seed?.details == null) {
+                    repository.getTitleBySource(sourceId, titleUrl)
+                } else null
+                val roomChapters = if (activeOnlineChapters.isEmpty() && seed?.chapters.isNullOrEmpty() && roomTitle != null) {
+                    repository.getChaptersForTitle(roomTitle.id)
+                        .filter { !it.sourceChapterUrl.isNullOrBlank() }
+                        .map {
+                            SourceChapter(
+                                name = it.name,
+                                url = it.sourceChapterUrl!!,
+                                number = it.chapterNumber,
+                                date = it.releaseDate
+                            )
+                        }
+                } else emptyList()
+
+                val details = activeOnlineDetails ?: seed?.details ?: roomTitle?.let {
+                    SourceMangaDetails(
+                        title = it.title,
+                        description = it.description,
+                        genres = it.genres.split(',').map { g -> g.trim() }.filter { g -> g.isNotEmpty() },
+                        coverUrl = it.coverUri
+                    )
+                }
+                val existingChapters = activeOnlineChapters.ifEmpty {
+                    seed?.chapters.orEmpty().ifEmpty { roomChapters }
+                }
 
                 val (resolvedDetails, resolvedChapters, pageUrls) = coroutineScope {
                     val detailsDeferred = if (details == null) {
@@ -240,6 +332,12 @@ class ReaderViewModel(
 
                 activeOnlineDetails = resolvedDetails
                 activeOnlineChapters = resolvedChapters
+
+                activatePalette(
+                    titleKey = CoverPaletteManager.onlineKey(sourceId, titleUrl),
+                    coverUri = resolvedDetails?.coverUrl,
+                    sourceBaseUrl = source.baseUrl
+                )
 
                 val currentIndex = resolvedChapters.indexOfFirst { it.url == chapterUrl }
                 val currentChapter = resolvedChapters.getOrNull(currentIndex)
@@ -370,10 +468,11 @@ class ReaderViewModel(
             return
         }
         val target = initialTarget as? ReaderTarget.Online ?: return
+        val resolvedTitleUrl = activeOnlineTitleUrl ?: target.titleUrl
         val currentUrl = activeOnlineChapter?.url ?: target.chapterUrl
         val idx = activeOnlineChapters.indexOfFirst { it.url == currentUrl }
         if (idx > 0) {
-            loadOnlineChapter(target.sourceId, activeOnlineTitleUrl ?: target.titleUrl, activeOnlineChapters[idx - 1].url)
+            openResolvedOnlineOrDownloadedChapter(target.sourceId, resolvedTitleUrl, activeOnlineChapters[idx - 1].url)
         }
     }
 
@@ -385,10 +484,26 @@ class ReaderViewModel(
             return
         }
         val target = initialTarget as? ReaderTarget.Online ?: return
+        val resolvedTitleUrl = activeOnlineTitleUrl ?: target.titleUrl
         val currentUrl = activeOnlineChapter?.url ?: target.chapterUrl
         val idx = activeOnlineChapters.indexOfFirst { it.url == currentUrl }
         if (idx in 0 until activeOnlineChapters.lastIndex) {
-            loadOnlineChapter(target.sourceId, activeOnlineTitleUrl ?: target.titleUrl, activeOnlineChapters[idx + 1].url)
+            openResolvedOnlineOrDownloadedChapter(target.sourceId, resolvedTitleUrl, activeOnlineChapters[idx + 1].url)
+        }
+    }
+
+    private fun openResolvedOnlineOrDownloadedChapter(
+        sourceId: String,
+        titleUrl: String,
+        chapterUrl: String
+    ) {
+        viewModelScope.launch {
+            val downloaded = repository.getDownloadedChapter(sourceId, titleUrl, chapterUrl)
+            if (downloaded != null) {
+                loadChapter(downloaded.id)
+            } else {
+                loadOnlineChapter(sourceId, titleUrl, chapterUrl)
+            }
         }
     }
 
@@ -508,7 +623,8 @@ class ReaderViewModel(
         private val sourceRegistry: SourceRegistry? = null,
         private val networkClient: NetworkClient? = null,
         private val downloadManager: DownloadManager? = null,
-        private val onlineReaderSessionCache: OnlineReaderSessionCache? = null
+        private val onlineReaderSessionCache: OnlineReaderSessionCache? = null,
+        private val coverPaletteManager: CoverPaletteManager? = null
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -519,7 +635,8 @@ class ReaderViewModel(
                 sourceRegistry = sourceRegistry,
                 networkClient = networkClient,
                 downloadManager = downloadManager,
-                onlineReaderSessionCache = onlineReaderSessionCache
+                onlineReaderSessionCache = onlineReaderSessionCache,
+                coverPaletteManager = coverPaletteManager
             ) as T
         }
     }

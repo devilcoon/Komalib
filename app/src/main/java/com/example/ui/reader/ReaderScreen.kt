@@ -6,6 +6,8 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -24,6 +26,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -38,11 +41,8 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.BrokenImage
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
@@ -53,8 +53,8 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.SwapHoriz
 import androidx.compose.material.icons.filled.ViewDay
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -63,9 +63,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -83,6 +81,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.onSizeChanged
@@ -104,6 +103,7 @@ import com.example.data.local.ChapterPageEntity
 import com.example.data.model.DownloadStatus
 import com.example.data.model.ReaderMode
 import com.example.data.model.ReadingDirection
+import com.example.data.palette.CoverPaletteManager
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
@@ -118,7 +118,7 @@ fun ReaderScreen(
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
 
-    var showHud by remember { mutableStateOf(true) }
+    var showBars by remember { mutableStateOf(true) }
     var containerSize by remember { mutableStateOf(IntSize.Zero) }
 
     // Pinch-to-zoom state
@@ -141,6 +141,43 @@ fun ReaderScreen(
         }
     }
 
+    val defaultHudBg = Color(0xFF151822)
+    val themePrimary = MaterialTheme.colorScheme.primary
+    val themeOutline = MaterialTheme.colorScheme.outlineVariant
+    val resolvedDynamic = remember(
+        uiState.coverColors,
+        uiState.dynamicCoverColorsEnabled,
+        themePrimary,
+        themeOutline
+    ) {
+        CoverPaletteManager.resolveForTheme(
+            coverColors = if (uiState.dynamicCoverColorsEnabled) uiState.coverColors else null,
+            screenBackground = defaultHudBg,
+            fallbackPrimary = themePrimary,
+            fallbackOutline = themeOutline,
+            fallbackReaderHud = defaultHudBg.copy(alpha = 0.85f)
+        )
+    }
+
+    val hudBgColor by animateColorAsState(
+        targetValue = if (uiState.dynamicCoverColorsEnabled && uiState.coverColors != null) {
+            resolvedDynamic.readerHudBackground
+        } else {
+            defaultHudBg.copy(alpha = 0.85f)
+        },
+        animationSpec = tween(durationMillis = 400),
+        label = "readerHudBg"
+    )
+    val progressAccentColor by animateColorAsState(
+        targetValue = if (uiState.dynamicCoverColorsEnabled && uiState.coverColors != null) {
+            resolvedDynamic.readerProgressAccent
+        } else {
+            MaterialTheme.colorScheme.primary
+        },
+        animationSpec = tween(durationMillis = 400),
+        label = "readerProgressAccent"
+    )
+
     LaunchedEffect(Unit) {
         viewModel.events.collect { msg ->
             snackbarHostState.showSnackbar(msg)
@@ -153,7 +190,7 @@ fun ReaderScreen(
         }
     }
 
-    // Prefetch upcoming 3 pages with headers & cache enabled
+    // Prefetch upcoming 3 pages
     LaunchedEffect(uiState.currentPage, uiState.pages, uiState.sourceBaseUrl, uiState.userAgent) {
         val pages = uiState.pages
         if (pages.isEmpty()) return@LaunchedEffect
@@ -179,7 +216,7 @@ fun ReaderScreen(
     ) {
         if (uiState.isLoading) {
             CircularProgressIndicator(
-                color = MaterialTheme.colorScheme.primary,
+                color = progressAccentColor,
                 modifier = Modifier.align(Alignment.Center)
             )
             return@Box
@@ -197,7 +234,7 @@ fun ReaderScreen(
                     imageVector = Icons.Filled.CloudOff,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.error,
-                    modifier = Modifier.size(48.dp)
+                    modifier = Modifier.size(44.dp)
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
@@ -212,19 +249,19 @@ fun ReaderScreen(
                 }
                 if (uiState.errorWebViewUrl != null) {
                     Spacer(modifier = Modifier.height(10.dp))
-                    FilledTonalButton(onClick = viewModel::openInWebViewAndRetry) {
+                    OutlinedButton(onClick = viewModel::openInWebViewAndRetry) {
                         Icon(
                             imageVector = Icons.Filled.Language,
                             contentDescription = null,
                             modifier = Modifier.size(18.dp)
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
                         Text(stringResource(R.string.open_source_webview))
                     }
                 }
-                Spacer(modifier = Modifier.height(8.dp))
-                TextButton(onClick = onBack) {
-                    Text(stringResource(R.string.back_cd), color = Color(0xFFB4BAC8))
+                Spacer(modifier = Modifier.height(10.dp))
+                OutlinedButton(onClick = onBack) {
+                    Text(stringResource(R.string.back_cd))
                 }
             }
             return@Box
@@ -240,10 +277,11 @@ fun ReaderScreen(
             ) {
                 Text(
                     text = stringResource(R.string.empty_filter_title),
+                    style = MaterialTheme.typography.titleMedium,
                     color = Color.White
                 )
                 Spacer(modifier = Modifier.height(12.dp))
-                TextButton(onClick = onBack) {
+                OutlinedButton(onClick = onBack) {
                     Text(stringResource(R.string.back_cd))
                 }
             }
@@ -263,7 +301,6 @@ fun ReaderScreen(
             initialFirstVisibleItemIndex = uiState.currentPage.coerceIn(0, (pages.size - 1).coerceAtLeast(0))
         )
 
-        // Reset zoom and sync page when chapter changes
         LaunchedEffect(uiState.chapterKey) {
             scale = 1f
             offset = Offset.Zero
@@ -272,7 +309,6 @@ fun ReaderScreen(
             lazyListState.scrollToItem(target)
         }
 
-        // Sync scroll positions when switching reader mode
         LaunchedEffect(uiState.readerMode) {
             scale = 1f
             offset = Offset.Zero
@@ -284,7 +320,6 @@ fun ReaderScreen(
             }
         }
 
-        // Observe settled page in Paged mode
         LaunchedEffect(pagerState, uiState.readerMode) {
             if (uiState.readerMode == ReaderMode.PAGED) {
                 snapshotFlow { pagerState.settledPage }
@@ -297,7 +332,6 @@ fun ReaderScreen(
             }
         }
 
-        // Observe first visible item in Vertical Strip mode
         LaunchedEffect(lazyListState, uiState.readerMode) {
             if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
                 snapshotFlow { lazyListState.firstVisibleItemIndex }
@@ -345,7 +379,7 @@ fun ReaderScreen(
                     }
                 }
                 else -> {
-                    showHud = !showHud
+                    showBars = !showBars
                 }
             }
         }
@@ -372,7 +406,7 @@ fun ReaderScreen(
 
         val aspectRatioCache = remember(uiState.chapterKey) { mutableStateMapOf<Int, Float>() }
 
-        // Main Reader Content Surface with multi-touch pinch-zoom + edge taps
+        // Manga Pages Canvas (untouched)
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -463,34 +497,38 @@ fun ReaderScreen(
                                         .windowInsetsPadding(WindowInsets.navigationBars)
                                         .padding(horizontal = 24.dp, vertical = 28.dp),
                                     horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                                    verticalArrangement = Arrangement.spacedBy(10.dp)
                                 ) {
                                     if (hasNextChapter) {
                                         Button(
                                             onClick = viewModel::loadNextChapter,
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = progressAccentColor,
+                                                contentColor = Color(
+                                                    CoverPaletteManager.pickReadableOnColor(
+                                                        progressAccentColor.toArgb()
+                                                    )
+                                                )
+                                            ),
                                             modifier = Modifier
                                                 .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp)
                                                 .testTag("reader_end_next_chapter")
                                         ) {
                                             Text(stringResource(R.string.reader_next_chapter))
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                                contentDescription = null
-                                            )
                                         }
                                     }
                                     if (hasPrevChapter) {
                                         OutlinedButton(
                                             onClick = viewModel::loadPrevChapter,
-                                            modifier = Modifier.fillMaxWidth()
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .defaultMinSize(minHeight = 48.dp)
                                         ) {
-                                            Icon(
-                                                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                                contentDescription = null
+                                            Text(
+                                                text = stringResource(R.string.reader_prev_chapter),
+                                                color = Color.White
                                             )
-                                            Spacer(modifier = Modifier.width(6.dp))
-                                            Text(stringResource(R.string.reader_prev_chapter))
                                         }
                                     }
                                 }
@@ -520,301 +558,257 @@ fun ReaderScreen(
             }
         }
 
-        // End-of-chapter "Next chapter" button in Paged mode when HUD is hidden
-        if (!showHud && uiState.readerMode == ReaderMode.PAGED &&
-            uiState.currentPage >= pages.lastIndex && hasNextChapter
-        ) {
-            FilledTonalButton(
-                onClick = viewModel::loadNextChapter,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(bottom = 16.dp)
-                    .testTag("reader_paged_end_next_chapter")
-            ) {
-                Text(stringResource(R.string.reader_next_chapter))
-                Spacer(modifier = Modifier.width(4.dp))
-                Icon(
-                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                    contentDescription = null
-                )
-            }
-        }
-
-        // Subtle always-on minimal page counter pill when HUD is hidden
-        if (!showHud) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = Color.Black.copy(alpha = 0.55f),
-                modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(12.dp)
-            ) {
-                Text(
-                    text = stringResource(
-                        R.string.reader_page_fmt,
-                        uiState.currentPage + 1,
-                        pages.size
-                    ),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = Color.White,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        // Top HUD Overlay
+        // Top Reader Bar (darkMuted at 85% alpha when dynamic cover colors enabled)
         AnimatedVisibility(
-            visible = showHud,
+            visible = showBars,
             enter = fadeIn() + slideInVertically { -it },
             exit = fadeOut() + slideOutVertically { -it },
             modifier = Modifier.align(Alignment.TopCenter)
         ) {
-            Surface(
-                color = Color(0xE6101218),
-                modifier = Modifier.fillMaxWidth()
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(hudBgColor)
+                    .windowInsetsPadding(WindowInsets.statusBars)
+                    .padding(horizontal = 8.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.statusBars)
-                        .padding(horizontal = 8.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                IconButton(
+                    onClick = {
+                        viewModel.persistCurrentProgressSyncSafe()
+                        onBack()
+                    },
+                    modifier = Modifier.testTag("reader_back_button")
                 ) {
-                    IconButton(
-                        onClick = {
-                            viewModel.persistCurrentProgressSyncSafe()
-                            onBack()
-                        },
-                        modifier = Modifier.testTag("reader_back_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = stringResource(R.string.back_cd),
-                            tint = Color.White
-                        )
-                    }
-
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .padding(horizontal = 8.dp)
-                    ) {
-                        Text(
-                            text = displayTitle,
-                            style = MaterialTheme.typography.titleMedium,
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text(
-                            text = displayChapter,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Color(0xFFB4BAC8),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-
-                    Surface(
-                        shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFF232836)
-                    ) {
-                        Text(
-                            text = stringResource(
-                                R.string.reader_page_fmt,
-                                uiState.currentPage + 1,
-                                pages.size
-                            ),
-                            style = MaterialTheme.typography.labelLarge,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                        contentDescription = stringResource(R.string.back_cd),
+                        tint = Color.White
+                    )
                 }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = displayTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        text = displayChapter,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.78f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.reader_page_fmt, uiState.currentPage + 1, pages.size),
+                    style = MaterialTheme.typography.labelLarge,
+                    color = progressAccentColor,
+                    modifier = Modifier.padding(horizontal = 12.dp)
+                )
             }
         }
 
-        // Bottom HUD Overlay
+        // Bottom Reader Controls Bar (darkMuted at 85% alpha + dynamic contrast accent Slider)
         AnimatedVisibility(
-            visible = showHud,
+            visible = showBars,
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it },
             modifier = Modifier.align(Alignment.BottomCenter)
         ) {
-            Surface(
-                color = Color(0xE6101218),
-                modifier = Modifier.fillMaxWidth()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(hudBgColor)
+                    .windowInsetsPadding(WindowInsets.navigationBars)
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .windowInsetsPadding(WindowInsets.navigationBars)
-                        .padding(horizontal = 16.dp, vertical = 10.dp)
-                ) {
-                    if (pages.size > 1) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(
-                                text = "1",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFB4BAC8)
-                            )
-                            Slider(
-                                value = uiState.currentPage.toFloat(),
-                                onValueChange = { value ->
-                                    navigateToPage(value.toInt())
-                                },
-                                valueRange = 0f..(pages.size - 1).toFloat(),
-                                colors = SliderDefaults.colors(
-                                    thumbColor = MaterialTheme.colorScheme.primary,
-                                    activeTrackColor = MaterialTheme.colorScheme.primary
-                                ),
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .padding(horizontal = 8.dp)
-                                    .testTag("reader_page_slider")
-                            )
-                            Text(
-                                text = pages.size.toString(),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = Color(0xFFB4BAC8)
-                            )
-                        }
-                    }
-
+                if (pages.size > 1) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        FilledTonalButton(
-                            onClick = viewModel::toggleReaderMode,
+                        Text(
+                            text = "${uiState.currentPage + 1}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = progressAccentColor,
+                            modifier = Modifier.width(32.dp)
+                        )
+                        Slider(
+                            value = uiState.currentPage.toFloat(),
+                            onValueChange = { value -> navigateToPage(value.toInt()) },
+                            valueRange = 0f..(pages.size - 1).toFloat(),
+                            colors = SliderDefaults.colors(
+                                thumbColor = progressAccentColor,
+                                activeTrackColor = progressAccentColor,
+                                inactiveTrackColor = Color.White.copy(alpha = 0.24f)
+                            ),
                             modifier = Modifier
                                 .weight(1f)
-                                .testTag("reader_mode_toggle")
-                        ) {
-                            Icon(
-                                imageVector = if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
-                                    Icons.Filled.ViewDay
-                                } else {
-                                    Icons.Filled.MenuBook
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
-                                    stringResource(R.string.reader_mode_vertical)
-                                } else {
-                                    stringResource(R.string.reader_mode_paged)
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-
-                        FilledTonalButton(
-                            onClick = viewModel::toggleReadingDirection,
-                            modifier = Modifier
-                                .weight(1f)
-                                .testTag("reader_direction_toggle")
-                        ) {
-                            Icon(
-                                imageVector = Icons.Filled.SwapHoriz,
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = if (uiState.readingDirection == ReadingDirection.LTR) {
-                                    stringResource(R.string.reader_dir_ltr)
-                                } else {
-                                    stringResource(R.string.reader_dir_rtl)
-                                },
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                                .testTag("reader_page_slider")
+                        )
+                        Text(
+                            text = "${pages.size}",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = Color.White.copy(alpha = 0.78f),
+                            textAlign = TextAlign.End,
+                            modifier = Modifier.width(32.dp)
+                        )
                     }
+                }
 
-                    if (uiState.isOnlineChapter) {
-                        Spacer(modifier = Modifier.height(6.dp))
-                        val task = uiState.chapterDownloadTask
-                        val isBusy = task != null &&
-                            (task.status == DownloadStatus.QUEUED || task.status == DownloadStatus.DOWNLOADING)
-                        OutlinedButton(
-                            onClick = {
-                                runWithNotificationPermission {
-                                    viewModel.downloadCurrentOnlineChapter()
-                                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    OutlinedButton(
+                        onClick = viewModel::toggleReaderMode,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("reader_mode_toggle")
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
+                                Icons.Filled.ViewDay
+                            } else {
+                                Icons.Filled.MenuBook
                             },
-                            enabled = !uiState.isChapterDownloaded && !isBusy,
+                            contentDescription = null,
+                            tint = progressAccentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (uiState.readerMode == ReaderMode.VERTICAL_STRIP) {
+                                stringResource(R.string.reader_mode_vertical)
+                            } else {
+                                stringResource(R.string.reader_mode_paged)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+
+                    OutlinedButton(
+                        onClick = viewModel::toggleReadingDirection,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        modifier = Modifier
+                            .weight(1f)
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("reader_direction_toggle")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.SwapHoriz,
+                            contentDescription = null,
+                            tint = progressAccentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (uiState.readingDirection == ReadingDirection.LTR) {
+                                stringResource(R.string.reader_dir_ltr)
+                            } else {
+                                stringResource(R.string.reader_dir_rtl)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (uiState.isOnlineChapter) {
+                    val task = uiState.chapterDownloadTask
+                    val isBusy = task != null &&
+                        (task.status == DownloadStatus.QUEUED || task.status == DownloadStatus.DOWNLOADING)
+                    OutlinedButton(
+                        onClick = {
+                            runWithNotificationPermission {
+                                viewModel.downloadCurrentOnlineChapter()
+                            }
+                        },
+                        enabled = !uiState.isChapterDownloaded && !isBusy,
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .defaultMinSize(minHeight = 48.dp)
+                            .testTag("reader_download_chapter")
+                    ) {
+                        Icon(
+                            imageVector = if (uiState.isChapterDownloaded) {
+                                Icons.Filled.CheckCircle
+                            } else {
+                                Icons.Filled.Download
+                            },
+                            contentDescription = null,
+                            tint = progressAccentColor,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = when {
+                                uiState.isChapterDownloaded -> stringResource(R.string.chapter_downloaded)
+                                task?.status == DownloadStatus.DOWNLOADING && task.totalPages > 0 ->
+                                    stringResource(
+                                        R.string.download_status_downloading,
+                                        task.downloadedPages,
+                                        task.totalPages
+                                    )
+                                task?.status == DownloadStatus.QUEUED ->
+                                    stringResource(R.string.download_status_queued)
+                                else -> stringResource(R.string.reader_download_chapter)
+                            },
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                if (hasPrevChapter || hasNextChapter) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = viewModel::loadPrevChapter,
+                            enabled = hasPrevChapter,
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("reader_download_chapter")
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("reader_prev_chapter")
                         ) {
-                            Icon(
-                                imageVector = if (uiState.isChapterDownloaded) {
-                                    Icons.Filled.CheckCircle
-                                } else {
-                                    Icons.Filled.Download
-                                },
-                                contentDescription = null,
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = when {
-                                    uiState.isChapterDownloaded -> stringResource(R.string.chapter_downloaded)
-                                    task?.status == DownloadStatus.DOWNLOADING && task.totalPages > 0 ->
-                                        stringResource(
-                                            R.string.download_status_downloading,
-                                            task.downloadedPages,
-                                            task.totalPages
-                                        )
-                                    task?.status == DownloadStatus.QUEUED ->
-                                        stringResource(R.string.download_status_queued)
-                                    else -> stringResource(R.string.reader_download_chapter)
-                                },
+                                text = stringResource(R.string.reader_prev_chapter),
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
-                    }
-
-                    if (hasPrevChapter || hasNextChapter) {
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween
+                        Button(
+                            onClick = viewModel::loadNextChapter,
+                            enabled = hasNextChapter,
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = progressAccentColor,
+                                contentColor = Color(
+                                    CoverPaletteManager.pickReadableOnColor(progressAccentColor.toArgb())
+                                )
+                            ),
+                            modifier = Modifier
+                                .weight(1f)
+                                .defaultMinSize(minHeight = 48.dp)
+                                .testTag("reader_next_chapter")
                         ) {
-                            TextButton(
-                                onClick = viewModel::loadPrevChapter,
-                                enabled = hasPrevChapter,
-                                modifier = Modifier.testTag("reader_prev_chapter")
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowLeft,
-                                    contentDescription = null
-                                )
-                                Text(stringResource(R.string.reader_prev_chapter))
-                            }
-                            TextButton(
-                                onClick = viewModel::loadNextChapter,
-                                enabled = hasNextChapter,
-                                modifier = Modifier.testTag("reader_next_chapter")
-                            ) {
-                                Text(stringResource(R.string.reader_next_chapter))
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                    contentDescription = null
-                                )
-                            }
+                            Text(
+                                text = stringResource(R.string.reader_next_chapter),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
                         }
                     }
                 }
@@ -881,7 +875,7 @@ private fun VerticalStripPageItem(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(ratio)
-            .background(Color(0xFF0E1015)),
+            .background(Color(0xFF0A0C10)),
         contentAlignment = Alignment.Center
     ) {
         if (hasError) {
@@ -996,22 +990,22 @@ private fun PageRetryErrorPlaceholder(
         Icon(
             imageVector = Icons.Filled.BrokenImage,
             contentDescription = null,
-            tint = Color(0xFFB4BAC8),
-            modifier = Modifier.size(40.dp)
+            tint = Color.White.copy(alpha = 0.65f),
+            modifier = Modifier.size(38.dp)
         )
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = stringResource(R.string.reader_page_load_error),
             style = MaterialTheme.typography.bodyMedium,
-            color = Color(0xFFE0E3EB),
+            color = Color.White,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(10.dp))
-        FilledTonalButton(onClick = onRetry) {
+        OutlinedButton(onClick = onRetry) {
             Icon(
                 imageVector = Icons.Filled.Refresh,
                 contentDescription = null,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(16.dp)
             )
             Spacer(modifier = Modifier.width(6.dp))
             Text(stringResource(R.string.btn_retry))

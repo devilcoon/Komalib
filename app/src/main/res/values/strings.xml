@@ -4,6 +4,7 @@
     <!-- Navigation -->
     <string name="nav_library">Библиотека</string>
     <string name="nav_settings">Настройки</string>
+    <string name="nav_sources">Источники</string>
 
     <!-- Library Screen -->
     <string name="library_title">Библиотека</string>
@@ -20,17 +21,19 @@
     <string name="sort_title_asc">Название (А–Я)</string>
     <string name="sort_title_desc">Название (Я–А)</string>
     <string name="empty_library_title">Библиотека пока пуста</string>
-    <string name="empty_library_subtitle">Импортируйте CBZ/ZIP-архив или папку с картинками, чтобы начать чтение</string>
+    <string name="empty_library_subtitle">Добавьте CBZ/ZIP-архив или папку с картинками, чтобы начать чтение</string>
     <string name="empty_filter_title">Ничего не найдено</string>
     <string name="empty_filter_subtitle">Попробуйте изменить запрос поиска или фильтр статуса</string>
     <string name="import_fab_cd">Импортировать мангу или главу</string>
     <string name="import_action">Добавить</string>
-    <string name="import_sheet_title">Импорт локальных файлов</string>
+    <string name="import_sheet_title">Импорт файлов</string>
     <string name="import_cbz_zip">Выбрать CBZ / ZIP архив</string>
     <string name="import_cbz_zip_desc">Архив станет главой, 1-я страница — обложкой</string>
     <string name="import_folder">Выбрать папку с картинками</string>
     <string name="import_folder_desc">Папка станет главой с естественной сортировкой</string>
     <string name="chapters_count_fmt">%1$d гл.</string>
+    <string name="context_change_status">Сменить статус</string>
+    <string name="context_delete_title">Удалить тайтл</string>
 
     <!-- Import Dialog -->
     <string name="import_dialog_title">Параметры импорта</string>
@@ -71,17 +74,21 @@
     <string name="reader_mode_paged">Постранично</string>
     <string name="reader_dir_ltr">Слева направо</string>
     <string name="reader_dir_rtl">Справа налево</string>
-    <string name="reader_prev_chapter">Пред. глава</string>
-    <string name="reader_next_chapter">След. глава</string>
+    <string name="reader_prev_chapter">Предыдущая глава</string>
+    <string name="reader_next_chapter">Следующая глава</string>
     <string name="reader_page_fmt">%1$d / %2$d</string>
 
     <!-- Settings Screen -->
     <string name="settings_title">Настройки</string>
     <string name="settings_appearance">Оформление</string>
-    <string name="settings_theme">Тема</string>
+    <string name="settings_theme">Тема приложения</string>
     <string name="theme_dark">Тёмная</string>
     <string name="theme_light">Светлая</string>
     <string name="theme_system">Системная</string>
+    <string name="settings_dynamic_cover_colors">Цвета по обложке</string>
+    <string name="settings_dynamic_cover_colors_desc">Подстраивать акценты и рамки под палитру обложки</string>
+    <string name="settings_blurred_cover_bg">Размытый фон обложки</string>
+    <string name="settings_blurred_cover_bg_desc">Размытая обложка на экране тайтла</string>
     <string name="settings_reader">Ридер</string>
     <string name="settings_default_mode">Режим чтения по умолчанию</string>
     <string name="settings_storage">Хранилище</string>
@@ -91,12 +98,11 @@
     <string name="settings_reset_folder">Сбросить</string>
 
     <!-- Online Sources & Downloads -->
-    <string name="nav_sources">Источники</string>
     <string name="sources_title">Источники</string>
     <string name="sources_empty">Нет подключённых источников</string>
     <string name="source_search_placeholder">Поиск манги в источнике…</string>
     <string name="source_search_empty_title">Ничего не найдено</string>
-    <string name="source_search_empty_subtitle">Попробуйте другой запрос или проверьте реализацию парсера</string>
+    <string name="source_search_empty_subtitle">Попробуйте другой запрос или проверьте источник</string>
     <string name="source_load_more">Загрузить ещё</string>
     <string name="add_to_library">В библиотеку</string>
     <string name="in_library">В библиотеке</string>
@@ -105,6 +111,7 @@
     <string name="chapter_downloaded">Скачано</string>
     <string name="downloads_title">Загрузки</string>
     <string name="downloads_empty">Очередь загрузок пуста</string>
+    <string name="downloads_clear">Очистить</string>
     <string name="download_status_queued">В очереди</string>
     <string name="download_status_downloading">Скачивание: %1$d / %2$d</string>
     <string name="download_status_paused">Пауза: %1$d / %2$d</string>
@@ -134,4 +141,9 @@
     <string name="reader_download_chapter">Скачать эту главу</string>
     <string name="reader_chapter_queued">Глава добавлена в очередь загрузок</string>
     <string name="reader_page_load_error">Не удалось загрузить страницу. Нажмите, чтобы повторить</string>
+    <string name="chapter_online_badge">Онлайн</string>
+    <string name="download_unread">Скачать непрочитанные</string>
+    <string name="delete_download">Удалить загрузку</string>
+    <string name="refresh_chapters">Обновить</string>
+    <string name="no_online_chapters_yet">Глав пока нет. Нажмите «Обновить».</string>
 </resources>

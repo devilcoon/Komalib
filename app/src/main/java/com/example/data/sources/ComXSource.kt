@@ -172,7 +172,8 @@ class ComXSource(
                 SourceChapter(
                     name = fullName,
                     url = "$BASE_URL/reader/$newsId/$chapterId",
-                    number = number
+                    number = number,
+                    date = validDate
                 )
             )
         }

@@ -45,9 +45,7 @@ interface MangaDao {
     @Query("DELETE FROM manga_titles WHERE id = :titleId")
     suspend fun deleteTitleById(titleId: Long)
 
-    @Query(
-        "UPDATE manga_titles SET status = :status WHERE id = :titleId"
-    )
+    @Query("UPDATE manga_titles SET status = :status WHERE id = :titleId")
     suspend fun updateTitleStatus(titleId: Long, status: ReadingStatus)
 
     @Query(
@@ -55,10 +53,10 @@ interface MangaDao {
     )
     suspend fun updateLastReadChapter(titleId: Long, chapterId: Long, timestamp: Long)
 
-    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY chapterNumber ASC, addedAt ASC")
+    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY sortOrder ASC, chapterNumber ASC, addedAt ASC")
     fun observeChaptersForTitle(titleId: Long): Flow<List<ChapterEntity>>
 
-    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY chapterNumber ASC, addedAt ASC")
+    @Query("SELECT * FROM chapters WHERE titleId = :titleId ORDER BY sortOrder ASC, chapterNumber ASC, addedAt ASC")
     suspend fun getChaptersForTitle(titleId: Long): List<ChapterEntity>
 
     @Query("SELECT * FROM chapters WHERE id = :chapterId")
@@ -67,11 +65,26 @@ interface MangaDao {
     @Query("SELECT * FROM chapters WHERE id = :chapterId")
     fun observeChapterById(chapterId: Long): Flow<ChapterEntity?>
 
+    @Query("SELECT * FROM chapters WHERE titleId = :titleId AND sourceChapterUrl = :chapterUrl LIMIT 1")
+    suspend fun getChapterBySourceUrl(titleId: Long, chapterUrl: String): ChapterEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertChapter(chapter: ChapterEntity): Long
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertChapters(chapters: List<ChapterEntity>): List<Long>
+
+    @Update
+    suspend fun updateChapter(chapter: ChapterEntity)
+
+    @Update
+    suspend fun updateChapters(chapters: List<ChapterEntity>)
+
     @Query("UPDATE chapters SET lastReadPage = :page, isRead = :isRead WHERE id = :chapterId")
     suspend fun updateChapterProgress(chapterId: Long, page: Int, isRead: Boolean)
+
+    @Query("UPDATE chapters SET lastReadPage = :page, isRead = :isRead, pageCount = :pageCount WHERE id = :chapterId")
+    suspend fun updateChapterProgressAndCount(chapterId: Long, page: Int, isRead: Boolean, pageCount: Int)
 
     @Query("UPDATE chapters SET isRead = :isRead WHERE id = :chapterId")
     suspend fun setChapterRead(chapterId: Long, isRead: Boolean)
@@ -81,6 +94,9 @@ interface MangaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertPages(pages: List<ChapterPageEntity>)
+
+    @Query("DELETE FROM chapter_pages WHERE chapterId = :chapterId")
+    suspend fun deletePagesForChapter(chapterId: Long)
 
     @Query("SELECT * FROM chapter_pages WHERE chapterId = :chapterId ORDER BY pageIndex ASC")
     fun observePagesForChapter(chapterId: Long): Flow<List<ChapterPageEntity>>
@@ -99,6 +115,18 @@ interface MangaDao {
         return chapterId
     }
 
+    @Transaction
+    suspend fun replaceChapterWithPages(
+        chapter: ChapterEntity,
+        pages: List<ChapterPageEntity>
+    ): Long {
+        updateChapter(chapter)
+        deletePagesForChapter(chapter.id)
+        val withFk = pages.map { it.copy(chapterId = chapter.id) }
+        insertPages(withFk)
+        return chapter.id
+    }
+
     @Query("SELECT * FROM manga_titles WHERE sourceId = :sourceId AND sourceUrl = :sourceUrl LIMIT 1")
     suspend fun getTitleBySource(sourceId: String, sourceUrl: String): MangaTitleEntity?
 
@@ -111,6 +139,7 @@ interface MangaDao {
         INNER JOIN manga_titles ON chapters.titleId = manga_titles.id
         WHERE manga_titles.sourceId = :sourceId
           AND manga_titles.sourceUrl = :titleUrl
+          AND chapters.downloaded = 1
           AND chapters.sourceChapterUrl IS NOT NULL
         """
     )
@@ -123,6 +152,7 @@ interface MangaDao {
         WHERE manga_titles.sourceId = :sourceId
           AND manga_titles.sourceUrl = :titleUrl
           AND chapters.sourceChapterUrl = :chapterUrl
+          AND chapters.downloaded = 1
         LIMIT 1
         """
     )
@@ -137,6 +167,12 @@ interface MangaDao {
         titleUrl: String
     ): Flow<List<OnlineChapterProgressEntity>>
 
+    @Query("SELECT * FROM online_chapter_progress WHERE sourceId = :sourceId AND titleUrl = :titleUrl")
+    suspend fun getOnlineChapterProgressForTitle(
+        sourceId: String,
+        titleUrl: String
+    ): List<OnlineChapterProgressEntity>
+
     @Query("SELECT * FROM online_chapter_progress WHERE sourceId = :sourceId AND chapterUrl = :chapterUrl LIMIT 1")
     suspend fun getOnlineChapterProgress(
         sourceId: String,
@@ -145,4 +181,13 @@ interface MangaDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertOnlineChapterProgress(progress: OnlineChapterProgressEntity)
+
+    @Query("SELECT * FROM cover_palettes WHERE titleKey = :titleKey LIMIT 1")
+    suspend fun getCoverPalette(titleKey: String): CoverPaletteEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertCoverPalette(palette: CoverPaletteEntity)
+
+    @Query("DELETE FROM cover_palettes WHERE titleKey = :titleKey")
+    suspend fun deleteCoverPalette(titleKey: String)
 }

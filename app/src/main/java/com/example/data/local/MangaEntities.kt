@@ -35,7 +35,10 @@ data class MangaTitleEntity(
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["titleId"])]
+    indices = [
+        Index(value = ["titleId"]),
+        Index(value = ["titleId", "sourceChapterUrl"])
+    ]
 )
 data class ChapterEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
@@ -48,7 +51,11 @@ data class ChapterEntity(
     val lastReadPage: Int = 0,
     val isRead: Boolean = false,
     val addedAt: Long = System.currentTimeMillis(),
-    val sourceChapterUrl: String? = null
+    val sourceChapterUrl: String? = null,
+    val releaseDate: String? = null,
+    val sortOrder: Int = 0,
+    val downloaded: Boolean = true,
+    val localPath: String? = null
 )
 
 @Entity(
@@ -105,6 +112,17 @@ data class OnlineChapterProgressEntity(
     val lastReadPage: Int = 0,
     val pageCount: Int = 0,
     val isRead: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "cover_palettes")
+data class CoverPaletteEntity(
+    @PrimaryKey val titleKey: String,
+    val coverUri: String,
+    val dominantArgb: Int?,
+    val vibrantArgb: Int?,
+    val mutedArgb: Int?,
+    val darkMutedArgb: Int?,
     val updatedAt: Long = System.currentTimeMillis()
 )
 

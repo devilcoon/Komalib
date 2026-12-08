@@ -11,6 +11,7 @@ import com.example.data.local.AppDatabase
 import com.example.data.local.DownloadDao
 import com.example.data.network.CaptchaController
 import com.example.data.network.NetworkClient
+import com.example.data.palette.CoverPaletteManager
 import com.example.data.preferences.SettingsRepository
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.OnlineReaderSessionCache
@@ -54,6 +55,9 @@ class KomaLibApp : Application(), ImageLoaderFactory {
     lateinit var downloadManager: DownloadManager
         private set
 
+    lateinit var coverPaletteManager: CoverPaletteManager
+        private set
+
     override fun onCreate() {
         super.onCreate()
         val database = AppDatabase.getInstance(this)
@@ -68,6 +72,7 @@ class KomaLibApp : Application(), ImageLoaderFactory {
         onlineReaderSessionCache = OnlineReaderSessionCache()
         chapterCbzSaver = ChapterCbzSaver(this, settingsRepository)
         downloadManager = DownloadManager(this, downloadDao, database.mangaDao())
+        coverPaletteManager = CoverPaletteManager(this, database.mangaDao(), networkClient)
     }
 
     override fun newImageLoader(): ImageLoader {

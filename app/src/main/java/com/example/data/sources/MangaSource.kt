@@ -16,7 +16,8 @@ data class SourceMangaDetails(
 data class SourceChapter(
     val name: String,
     val url: String,
-    val number: Float
+    val number: Float,
+    val date: String? = null
 )
 
 enum class SourceSortDirection(val paramValue: String) {

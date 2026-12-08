@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -18,7 +19,6 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -39,7 +39,6 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -50,7 +49,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,10 +116,7 @@ fun SourceSearchScreen(
                             contentDescription = stringResource(R.string.open_source_webview)
                         )
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         }
     ) { innerPadding ->
@@ -168,6 +163,7 @@ fun SourceSearchScreen(
                         }
                     },
                     singleLine = true,
+                    shape = MaterialTheme.shapes.medium,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     keyboardActions = KeyboardActions(
                         onSearch = {
@@ -175,7 +171,6 @@ fun SourceSearchScreen(
                             viewModel.search(resetPage = true)
                         }
                     ),
-                    shape = RoundedCornerShape(16.dp),
                     modifier = Modifier
                         .weight(1f)
                         .testTag("source_search_input")
@@ -188,7 +183,7 @@ fun SourceSearchScreen(
                             onClick = { sortMenuExpanded = true },
                             enabled = isQueryBlank,
                             modifier = Modifier
-                                .size(48.dp)
+                                .size(52.dp)
                                 .testTag("source_sort_button")
                         ) {
                             Icon(
@@ -209,7 +204,8 @@ fun SourceSearchScreen(
                                             stringResource(R.string.source_sort_desc)
                                         } else {
                                             stringResource(R.string.source_sort_asc)
-                                        }
+                                        },
+                                        color = MaterialTheme.colorScheme.primary
                                     )
                                 },
                                 leadingIcon = {
@@ -219,7 +215,8 @@ fun SourceSearchScreen(
                                         } else {
                                             Icons.Filled.ArrowUpward
                                         },
-                                        contentDescription = null
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 },
                                 onClick = {
@@ -258,7 +255,7 @@ fun SourceSearchScreen(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier
-                        .padding(horizontal = 20.dp, vertical = 2.dp)
+                        .padding(horizontal = 18.dp, vertical = 2.dp)
                         .testTag("source_sort_hint")
                 )
             }
@@ -292,16 +289,9 @@ fun SourceSearchScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.Center
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.Search,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(48.dp)
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = stringResource(R.string.source_search_empty_title),
-                            style = MaterialTheme.typography.titleLarge,
+                            style = MaterialTheme.typography.titleMedium,
                             textAlign = TextAlign.Center
                         )
                         Spacer(modifier = Modifier.height(6.dp))
@@ -319,7 +309,7 @@ fun SourceSearchScreen(
                         columns = GridCells.Adaptive(minSize = 148.dp),
                         contentPadding = PaddingValues(16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("source_search_grid")
@@ -353,7 +343,7 @@ fun SourceSearchScreen(
                                         Text(stringResource(R.string.btn_retry))
                                     }
                                     uiState.errorWebViewUrl?.let { url ->
-                                        FilledTonalButton(onClick = { viewModel.openSourceInWebView(url) }) {
+                                        Button(onClick = { viewModel.openSourceInWebView(url) }) {
                                             Text(stringResource(R.string.open_source_webview))
                                         }
                                     }
@@ -368,10 +358,11 @@ fun SourceSearchScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (uiState.isLoadingMore) {
-                                        CircularProgressIndicator(modifier = Modifier.size(28.dp))
+                                        CircularProgressIndicator()
                                     } else {
                                         OutlinedButton(
-                                            onClick = { viewModel.search(resetPage = false) }
+                                            onClick = { viewModel.search(resetPage = false) },
+                                            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
                                         ) {
                                             Text(stringResource(R.string.source_load_more))
                                         }
@@ -392,21 +383,22 @@ private fun SourceMangaCard(
     onClick: () -> Unit
 ) {
     val context = LocalContext.current
+
     Card(
         onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
+        shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
         ),
         modifier = Modifier
             .fillMaxWidth()
             .testTag("source_manga_card")
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(0.72f)
+                    .aspectRatio(0.70f)
                     .background(MaterialTheme.colorScheme.surfaceContainerHigh),
                 contentAlignment = Alignment.Center
             ) {
@@ -425,19 +417,21 @@ private fun SourceMangaCard(
                         imageVector = Icons.Outlined.MenuBook,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(36.dp)
+                        modifier = Modifier.size(34.dp)
                     )
                 }
             }
 
             Text(
                 text = item.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
     }
@@ -451,7 +445,7 @@ fun SourceErrorView(
     onOpenWebView: (() -> Unit)? = null
 ) {
     Column(
-        modifier = modifier.padding(32.dp),
+        modifier = modifier.padding(28.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -459,7 +453,7 @@ fun SourceErrorView(
             imageVector = Icons.Filled.CloudOff,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
-            modifier = Modifier.size(48.dp)
+            modifier = Modifier.size(44.dp)
         )
         Spacer(modifier = Modifier.height(12.dp))
         Text(
@@ -468,21 +462,26 @@ fun SourceErrorView(
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(16.dp))
-        Button(onClick = onRetry) {
+        Button(
+            onClick = onRetry,
+            modifier = Modifier.defaultMinSize(minHeight = 48.dp)
+        ) {
             Text(stringResource(R.string.btn_retry))
         }
         if (onOpenWebView != null) {
             Spacer(modifier = Modifier.height(10.dp))
-            FilledTonalButton(
+            OutlinedButton(
                 onClick = onOpenWebView,
-                modifier = Modifier.testTag("error_open_webview")
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("error_open_webview")
             ) {
                 Icon(
                     imageVector = Icons.Filled.Language,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp)
                 )
-                Spacer(modifier = Modifier.size(8.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Text(stringResource(R.string.open_source_webview))
             }
         }

@@ -5,9 +5,11 @@ import android.util.Base64
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
@@ -18,7 +20,6 @@ import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Public
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationRail
@@ -29,6 +30,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -36,13 +38,13 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
-import com.example.data.model.AppThemeMode
 import com.example.data.preferences.UserSettings
 import com.example.ui.detail.TitleDetailScreen
 import com.example.ui.detail.TitleDetailViewModel
@@ -60,6 +62,7 @@ import com.example.ui.sources.SourceSearchScreen
 import com.example.ui.sources.SourceSearchViewModel
 import com.example.ui.sources.SourcesScreen
 import com.example.ui.theme.KomaLibTheme
+import com.example.ui.theme.isDarkThemeActive
 
 object AppRoutes {
     const val LIBRARY = "library"
@@ -96,6 +99,14 @@ object AppRoutes {
     }
 }
 
+private data class TopTabItem(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
+    val testTag: String
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -107,11 +118,7 @@ class MainActivity : ComponentActivity() {
             val settings by app.settingsRepository.settingsFlow.collectAsStateWithLifecycle(
                 initialValue = UserSettings()
             )
-            val isDark = when (settings.themeMode) {
-                AppThemeMode.DARK -> true
-                AppThemeMode.LIGHT -> false
-                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
-            }
+            val isDark = isDarkThemeActive(settings.themeMode)
 
             LaunchedEffect(isDark) {
                 WindowCompat.getInsetsController(window, window.decorView).apply {
@@ -122,15 +129,6 @@ class MainActivity : ComponentActivity() {
 
             KomaLibTheme(themeMode = settings.themeMode) {
                 KomaLibAppContent(app = app)
-
-                val captchaChallenge by app.captchaController.currentChallenge.collectAsStateWithLifecycle()
-                captchaChallenge?.let { challenge ->
-                    CaptchaWebViewDialog(
-                        challenge = challenge,
-                        onSolved = { app.captchaController.resolveCurrentChallenge(true) },
-                        onCancel = { app.captchaController.resolveCurrentChallenge(false) }
-                    )
-                }
             }
         }
     }
@@ -142,77 +140,56 @@ private fun KomaLibAppContent(app: KomaLibApp) {
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route
 
-    val showTopLevelNav = currentRoute == AppRoutes.LIBRARY ||
-        currentRoute == AppRoutes.SOURCES ||
-        currentRoute == AppRoutes.SETTINGS
+    val topTabs = listOf(
+        TopTabItem(
+            route = AppRoutes.LIBRARY,
+            labelRes = R.string.nav_library,
+            selectedIcon = Icons.Filled.CollectionsBookmark,
+            unselectedIcon = Icons.Outlined.CollectionsBookmark,
+            testTag = "nav_library"
+        ),
+        TopTabItem(
+            route = AppRoutes.SOURCES,
+            labelRes = R.string.nav_sources,
+            selectedIcon = Icons.Filled.Public,
+            unselectedIcon = Icons.Outlined.Public,
+            testTag = "nav_sources"
+        ),
+        TopTabItem(
+            route = AppRoutes.SETTINGS,
+            labelRes = R.string.nav_settings,
+            selectedIcon = Icons.Filled.Settings,
+            unselectedIcon = Icons.Outlined.Settings,
+            testTag = "nav_settings"
+        )
+    )
 
-    val navigateTopLevel: (String) -> Unit = { route ->
-        navController.navigate(route) {
-            popUpTo(navController.graph.findStartDestination().id) {
-                saveState = true
-            }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
+    val showTopLevelNav = currentRoute in listOf(AppRoutes.LIBRARY, AppRoutes.SOURCES, AppRoutes.SETTINGS)
 
     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val useRail = maxWidth >= 600.dp
+        val useNavRail = maxWidth >= 600.dp
 
         Scaffold(
+            modifier = Modifier.fillMaxSize(),
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
             bottomBar = {
-                if (showTopLevelNav && !useRail) {
-                    NavigationBar(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        NavigationBarItem(
-                            selected = currentRoute == AppRoutes.LIBRARY,
-                            onClick = { navigateTopLevel(AppRoutes.LIBRARY) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.LIBRARY) {
-                                        Icons.Filled.CollectionsBookmark
-                                    } else {
-                                        Icons.Outlined.CollectionsBookmark
-                                    },
-                                    contentDescription = stringResource(R.string.nav_library)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_library)) },
-                            modifier = Modifier.testTag("nav_library_tab")
-                        )
-                        NavigationBarItem(
-                            selected = currentRoute == AppRoutes.SOURCES,
-                            onClick = { navigateTopLevel(AppRoutes.SOURCES) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.SOURCES) {
-                                        Icons.Filled.Public
-                                    } else {
-                                        Icons.Outlined.Public
-                                    },
-                                    contentDescription = stringResource(R.string.nav_sources)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_sources)) },
-                            modifier = Modifier.testTag("nav_sources_tab")
-                        )
-                        NavigationBarItem(
-                            selected = currentRoute == AppRoutes.SETTINGS,
-                            onClick = { navigateTopLevel(AppRoutes.SETTINGS) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.SETTINGS) {
-                                        Icons.Filled.Settings
-                                    } else {
-                                        Icons.Outlined.Settings
-                                    },
-                                    contentDescription = stringResource(R.string.nav_settings)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_settings)) },
-                            modifier = Modifier.testTag("nav_settings_tab")
-                        )
+                if (showTopLevelNav && !useNavRail) {
+                    NavigationBar {
+                        topTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = { navigateToTopTab(navController, tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
                     }
                 }
             }
@@ -220,238 +197,238 @@ private fun KomaLibAppContent(app: KomaLibApp) {
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = if (showTopLevelNav && !useRail) innerPadding.calculateBottomPadding() else 0.dp)
+                    .padding(innerPadding)
             ) {
-                if (showTopLevelNav && useRail) {
-                    NavigationRail(
-                        containerColor = MaterialTheme.colorScheme.surface
-                    ) {
-                        NavigationRailItem(
-                            selected = currentRoute == AppRoutes.LIBRARY,
-                            onClick = { navigateTopLevel(AppRoutes.LIBRARY) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.LIBRARY) {
-                                        Icons.Filled.CollectionsBookmark
-                                    } else {
-                                        Icons.Outlined.CollectionsBookmark
-                                    },
-                                    contentDescription = stringResource(R.string.nav_library)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_library)) }
-                        )
-                        NavigationRailItem(
-                            selected = currentRoute == AppRoutes.SOURCES,
-                            onClick = { navigateTopLevel(AppRoutes.SOURCES) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.SOURCES) {
-                                        Icons.Filled.Public
-                                    } else {
-                                        Icons.Outlined.Public
-                                    },
-                                    contentDescription = stringResource(R.string.nav_sources)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_sources)) }
-                        )
-                        NavigationRailItem(
-                            selected = currentRoute == AppRoutes.SETTINGS,
-                            onClick = { navigateTopLevel(AppRoutes.SETTINGS) },
-                            icon = {
-                                Icon(
-                                    imageVector = if (currentRoute == AppRoutes.SETTINGS) {
-                                        Icons.Filled.Settings
-                                    } else {
-                                        Icons.Outlined.Settings
-                                    },
-                                    contentDescription = stringResource(R.string.nav_settings)
-                                )
-                            },
-                            label = { Text(stringResource(R.string.nav_settings)) }
-                        )
+                if (showTopLevelNav && useNavRail) {
+                    NavigationRail(modifier = Modifier.fillMaxHeight()) {
+                        topTabs.forEach { tab ->
+                            val selected = currentRoute == tab.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = { navigateToTopTab(navController, tab.route) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = stringResource(tab.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(tab.labelRes)) },
+                                modifier = Modifier.testTag(tab.testTag)
+                            )
+                        }
                     }
                 }
 
-                NavHost(
-                    navController = navController,
-                    startDestination = AppRoutes.LIBRARY,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    composable(AppRoutes.LIBRARY) {
-                        val vm: LibraryViewModel = viewModel(
-                            factory = LibraryViewModel.Factory(
-                                repository = app.mangaRepository,
-                                settingsRepository = app.settingsRepository
+                Box(modifier = Modifier.weight(1f).fillMaxHeight()) {
+                    NavHost(
+                        navController = navController,
+                        startDestination = AppRoutes.LIBRARY,
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                        composable(AppRoutes.LIBRARY) {
+                            val vm: LibraryViewModel = viewModel(
+                                factory = LibraryViewModel.Factory(
+                                    repository = app.mangaRepository,
+                                    settingsRepository = app.settingsRepository,
+                                    coverPaletteManager = app.coverPaletteManager
+                                )
                             )
-                        )
-                        LibraryScreen(
-                            viewModel = vm,
-                            onTitleClick = { titleId ->
-                                navController.navigate(AppRoutes.titleDetail(titleId))
-                            }
-                        )
-                    }
-
-                    composable(AppRoutes.SOURCES) {
-                        SourcesScreen(
-                            sourceRegistry = app.sourceRegistry,
-                            downloadManager = app.downloadManager,
-                            onSourceClick = { sourceId ->
-                                navController.navigate(AppRoutes.sourceSearch(sourceId))
-                            }
-                        )
-                    }
-
-                    composable(
-                        route = AppRoutes.SOURCE_SEARCH,
-                        arguments = listOf(navArgument("sourceId") { type = NavType.StringType })
-                    ) { entry ->
-                        val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
-                        val vm: SourceSearchViewModel = viewModel(
-                            key = "search_$sourceId",
-                            factory = SourceSearchViewModel.Factory(
-                                sourceId = sourceId,
-                                sourceRegistry = app.sourceRegistry,
-                                networkClient = app.networkClient,
-                                settingsRepository = app.settingsRepository
+                            LibraryScreen(
+                                viewModel = vm,
+                                onTitleClick = { titleId ->
+                                    navController.navigate(AppRoutes.titleDetail(titleId))
+                                }
                             )
-                        )
-                        SourceSearchScreen(
-                            viewModel = vm,
-                            onBack = { navController.popBackStack() },
-                            onTitleClick = { titleUrl ->
-                                navController.navigate(AppRoutes.onlineTitle(sourceId, titleUrl))
-                            }
-                        )
-                    }
+                        }
 
-                    composable(
-                        route = AppRoutes.ONLINE_TITLE,
-                        arguments = listOf(
-                            navArgument("sourceId") { type = NavType.StringType },
-                            navArgument("encodedUrl") { type = NavType.StringType }
-                        )
-                    ) { entry ->
-                        val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
-                        val encodedUrl = entry.arguments?.getString("encodedUrl") ?: return@composable
-                        val titleUrl = AppRoutes.decodeUrl(encodedUrl)
-                        val vm: OnlineTitleViewModel = viewModel(
-                            key = "online_${sourceId}_$encodedUrl",
-                            factory = OnlineTitleViewModel.Factory(
-                                sourceId = sourceId,
-                                titleUrl = titleUrl,
+                        composable(AppRoutes.SOURCES) {
+                            SourcesScreen(
                                 sourceRegistry = app.sourceRegistry,
-                                mangaRepository = app.mangaRepository,
                                 downloadManager = app.downloadManager,
-                                networkClient = app.networkClient,
-                                onlineReaderSessionCache = app.onlineReaderSessionCache
+                                onSourceClick = { sourceId ->
+                                    navController.navigate(AppRoutes.sourceSearch(sourceId))
+                                }
                             )
-                        )
-                        OnlineTitleScreen(
-                            viewModel = vm,
-                            onBack = { navController.popBackStack() },
-                            onOpenLocalTitle = { localId ->
-                                navController.navigate(AppRoutes.titleDetail(localId))
-                            },
-                            onOpenLocalChapter = { chapterId ->
-                                navController.navigate(AppRoutes.reader(chapterId))
-                            },
-                            onOpenOnlineChapter = { sId, tUrl, cUrl ->
-                                navController.navigate(AppRoutes.onlineReader(sId, tUrl, cUrl))
-                            }
-                        )
-                    }
+                        }
 
-                    composable(
-                        route = AppRoutes.TITLE_DETAIL,
-                        arguments = listOf(navArgument("titleId") { type = NavType.LongType })
-                    ) { entry ->
-                        val titleId = entry.arguments?.getLong("titleId") ?: return@composable
-                        val vm: TitleDetailViewModel = viewModel(
-                            key = "title_$titleId",
-                            factory = TitleDetailViewModel.Factory(
-                                titleId = titleId,
-                                repository = app.mangaRepository,
-                                settingsRepository = app.settingsRepository
+                        composable(
+                            route = AppRoutes.SOURCE_SEARCH,
+                            arguments = listOf(navArgument("sourceId") { type = NavType.StringType })
+                        ) { entry ->
+                            val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
+                            val vm: SourceSearchViewModel = viewModel(
+                                key = "search_$sourceId",
+                                factory = SourceSearchViewModel.Factory(
+                                    sourceId = sourceId,
+                                    sourceRegistry = app.sourceRegistry,
+                                    networkClient = app.networkClient,
+                                    settingsRepository = app.settingsRepository
+                                )
                             )
-                        )
-                        TitleDetailScreen(
-                            viewModel = vm,
-                            onBack = { navController.popBackStack() },
-                            onOpenChapter = { chapterId ->
-                                navController.navigate(AppRoutes.reader(chapterId))
-                            }
-                        )
-                    }
-
-                    composable(
-                        route = AppRoutes.READER,
-                        arguments = listOf(navArgument("chapterId") { type = NavType.LongType })
-                    ) { entry ->
-                        val chapterId = entry.arguments?.getLong("chapterId") ?: return@composable
-                        val vm: ReaderViewModel = viewModel(
-                            key = "reader_$chapterId",
-                            factory = ReaderViewModel.Factory(
-                                target = ReaderTarget.Local(chapterId),
-                                repository = app.mangaRepository,
-                                settingsRepository = app.settingsRepository
+                            SourceSearchScreen(
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() },
+                                onTitleClick = { titleUrl ->
+                                    navController.navigate(AppRoutes.onlineTitle(sourceId, titleUrl))
+                                }
                             )
-                        )
-                        ReaderScreen(
-                            viewModel = vm,
-                            onBack = { navController.popBackStack() }
-                        )
-                    }
+                        }
 
-                    composable(
-                        route = AppRoutes.ONLINE_READER,
-                        arguments = listOf(
-                            navArgument("sourceId") { type = NavType.StringType },
-                            navArgument("encodedTitleUrl") { type = NavType.StringType },
-                            navArgument("encodedChapterUrl") { type = NavType.StringType }
-                        )
-                    ) { entry ->
-                        val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
-                        val encodedTitleUrl = entry.arguments?.getString("encodedTitleUrl") ?: return@composable
-                        val encodedChapterUrl = entry.arguments?.getString("encodedChapterUrl") ?: return@composable
-                        val titleUrl = AppRoutes.decodeUrl(encodedTitleUrl)
-                        val chapterUrl = AppRoutes.decodeUrl(encodedChapterUrl)
-                        val vm: ReaderViewModel = viewModel(
-                            key = "online_reader_${sourceId}_${encodedTitleUrl}_$encodedChapterUrl",
-                            factory = ReaderViewModel.Factory(
-                                target = ReaderTarget.Online(
+                        composable(
+                            route = AppRoutes.ONLINE_TITLE,
+                            arguments = listOf(
+                                navArgument("sourceId") { type = NavType.StringType },
+                                navArgument("encodedUrl") { type = NavType.StringType }
+                            )
+                        ) { entry ->
+                            val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
+                            val encodedUrl = entry.arguments?.getString("encodedUrl") ?: return@composable
+                            val titleUrl = AppRoutes.decodeUrl(encodedUrl)
+                            val vm: OnlineTitleViewModel = viewModel(
+                                key = "online_${sourceId}_$encodedUrl",
+                                factory = OnlineTitleViewModel.Factory(
                                     sourceId = sourceId,
                                     titleUrl = titleUrl,
-                                    chapterUrl = chapterUrl
-                                ),
-                                repository = app.mangaRepository,
-                                settingsRepository = app.settingsRepository,
-                                sourceRegistry = app.sourceRegistry,
-                                networkClient = app.networkClient,
-                                downloadManager = app.downloadManager,
-                                onlineReaderSessionCache = app.onlineReaderSessionCache
+                                    sourceRegistry = app.sourceRegistry,
+                                    mangaRepository = app.mangaRepository,
+                                    downloadManager = app.downloadManager,
+                                    networkClient = app.networkClient,
+                                    onlineReaderSessionCache = app.onlineReaderSessionCache,
+                                    settingsRepository = app.settingsRepository,
+                                    coverPaletteManager = app.coverPaletteManager
+                                )
                             )
-                        )
-                        ReaderScreen(
-                            viewModel = vm,
-                            onBack = { navController.popBackStack() }
-                        )
+                            OnlineTitleScreen(
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() },
+                                onOpenLocalTitle = { localId ->
+                                    navController.navigate(AppRoutes.titleDetail(localId))
+                                },
+                                onOpenLocalChapter = { chapterId ->
+                                    navController.navigate(AppRoutes.reader(chapterId))
+                                },
+                                onOpenOnlineChapter = { sId, tUrl, cUrl ->
+                                    navController.navigate(AppRoutes.onlineReader(sId, tUrl, cUrl))
+                                }
+                            )
+                        }
+
+                        composable(
+                            route = AppRoutes.TITLE_DETAIL,
+                            arguments = listOf(navArgument("titleId") { type = NavType.LongType })
+                        ) { entry ->
+                            val titleId = entry.arguments?.getLong("titleId") ?: return@composable
+                            val vm: TitleDetailViewModel = viewModel(
+                                key = "title_$titleId",
+                                factory = TitleDetailViewModel.Factory(
+                                    titleId = titleId,
+                                    repository = app.mangaRepository,
+                                    settingsRepository = app.settingsRepository,
+                                    coverPaletteManager = app.coverPaletteManager,
+                                    sourceRegistry = app.sourceRegistry,
+                                    downloadManager = app.downloadManager
+                                )
+                            )
+                            TitleDetailScreen(
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() },
+                                onOpenChapter = { chapterId ->
+                                    navController.navigate(AppRoutes.reader(chapterId))
+                                },
+                                onOpenOnlineChapter = { sourceId, titleUrl, chapterUrl ->
+                                    navController.navigate(AppRoutes.onlineReader(sourceId, titleUrl, chapterUrl))
+                                }
+                            )
+                        }
+
+                        composable(
+                            route = AppRoutes.READER,
+                            arguments = listOf(navArgument("chapterId") { type = NavType.LongType })
+                        ) { entry ->
+                            val chapterId = entry.arguments?.getLong("chapterId") ?: return@composable
+                            val vm: ReaderViewModel = viewModel(
+                                key = "reader_$chapterId",
+                                factory = ReaderViewModel.Factory(
+                                    target = ReaderTarget.Local(chapterId),
+                                    repository = app.mangaRepository,
+                                    settingsRepository = app.settingsRepository,
+                                    coverPaletteManager = app.coverPaletteManager
+                                )
+                            )
+                            ReaderScreen(
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(
+                            route = AppRoutes.ONLINE_READER,
+                            arguments = listOf(
+                                navArgument("sourceId") { type = NavType.StringType },
+                                navArgument("encodedTitleUrl") { type = NavType.StringType },
+                                navArgument("encodedChapterUrl") { type = NavType.StringType }
+                            )
+                        ) { entry ->
+                            val sourceId = entry.arguments?.getString("sourceId") ?: return@composable
+                            val encodedTitleUrl = entry.arguments?.getString("encodedTitleUrl") ?: return@composable
+                            val encodedChapterUrl = entry.arguments?.getString("encodedChapterUrl") ?: return@composable
+                            val titleUrl = AppRoutes.decodeUrl(encodedTitleUrl)
+                            val chapterUrl = AppRoutes.decodeUrl(encodedChapterUrl)
+                            val vm: ReaderViewModel = viewModel(
+                                key = "online_reader_${sourceId}_${encodedTitleUrl}_$encodedChapterUrl",
+                                factory = ReaderViewModel.Factory(
+                                    target = ReaderTarget.Online(
+                                        sourceId = sourceId,
+                                        titleUrl = titleUrl,
+                                        chapterUrl = chapterUrl
+                                    ),
+                                    repository = app.mangaRepository,
+                                    settingsRepository = app.settingsRepository,
+                                    sourceRegistry = app.sourceRegistry,
+                                    networkClient = app.networkClient,
+                                    downloadManager = app.downloadManager,
+                                    onlineReaderSessionCache = app.onlineReaderSessionCache,
+                                    coverPaletteManager = app.coverPaletteManager
+                                )
+                            )
+                            ReaderScreen(
+                                viewModel = vm,
+                                onBack = { navController.popBackStack() }
+                            )
+                        }
+
+                        composable(AppRoutes.SETTINGS) {
+                            val vm: SettingsViewModel = viewModel(
+                                factory = SettingsViewModel.Factory(
+                                    settingsRepository = app.settingsRepository,
+                                    fileImporter = app.fileImporter,
+                                    contentResolver = app.contentResolver
+                                )
+                            )
+                            SettingsScreen(viewModel = vm)
+                        }
                     }
 
-                    composable(AppRoutes.SETTINGS) {
-                        val vm: SettingsViewModel = viewModel(
-                            factory = SettingsViewModel.Factory(
-                                settingsRepository = app.settingsRepository,
-                                fileImporter = app.fileImporter,
-                                contentResolver = app.contentResolver
-                            )
+                    val captchaChallenge by app.captchaController.currentChallenge.collectAsStateWithLifecycle()
+                    captchaChallenge?.let { challenge ->
+                        CaptchaWebViewDialog(
+                            challenge = challenge,
+                            onSolved = { app.captchaController.resolveCurrentChallenge(true) },
+                            onCancel = { app.captchaController.resolveCurrentChallenge(false) }
                         )
-                        SettingsScreen(viewModel = vm)
                     }
                 }
             }
         }
+    }
+}
+
+private fun navigateToTopTab(navController: NavHostController, route: String) {
+    navController.navigate(route) {
+        popUpTo(navController.graph.findStartDestination().id) {
+            saveState = true
+        }
+        launchSingleTop = true
+        restoreState = true
     }
 }

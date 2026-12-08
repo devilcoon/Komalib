@@ -106,6 +106,10 @@ class DownloadManager(
         downloadDao.clearFinishedTasks()
     }
 
+    suspend fun clearTasksForChapter(sourceId: String, chapterUrl: String) {
+        downloadDao.deleteTasksForChapter(sourceId, chapterUrl)
+    }
+
     fun tempDirForChapter(sourceId: String, chapterUrl: String): File {
         val digest = MessageDigest.getInstance("SHA-256")
             .digest("$sourceId|$chapterUrl".toByteArray())

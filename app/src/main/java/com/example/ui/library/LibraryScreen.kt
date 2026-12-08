@@ -4,9 +4,14 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -15,6 +20,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -27,7 +33,6 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -37,40 +42,32 @@ import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.CreateNewFolder
-import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
-import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -88,7 +85,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,9 +92,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import coil.request.ImageRequest
 import com.example.R
+import com.example.data.local.MangaTitleEntity
 import com.example.data.local.MangaTitleWithChapters
 import com.example.data.model.ReadingStatus
 import com.example.data.model.SortOption
+import com.example.data.palette.CoverColors
+import com.example.data.palette.CoverPaletteManager
 import com.example.data.storage.ImportedChapterData
 import com.example.ui.components.accentColor
 import com.example.ui.components.displayLabel
@@ -115,6 +114,8 @@ fun LibraryScreen(
 
     var showImportSheet by remember { mutableStateOf(false) }
     var showSortMenu by remember { mutableStateOf(false) }
+    var contextItem by remember { mutableStateOf<MangaTitleWithChapters?>(null) }
+    var deleteConfirmItem by remember { mutableStateOf<MangaTitleWithChapters?>(null) }
 
     val archivePickerLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -140,30 +141,18 @@ fun LibraryScreen(
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { SnackbarHost(hostState = snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = stringResource(R.string.library_title),
-                            style = MaterialTheme.typography.headlineMedium
-                        )
-                        if (uiState.totalCount > 0) {
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.surfaceContainerHigh
-                            ) {
-                                Text(
-                                    text = uiState.totalCount.toString(),
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                                )
-                            }
-                        }
-                    }
+                    Text(
+                        text = if (uiState.totalCount > 0) {
+                            "${stringResource(R.string.library_title)} (${uiState.totalCount})"
+                        } else {
+                            stringResource(R.string.library_title)
+                        },
+                        style = MaterialTheme.typography.titleLarge
+                    )
                 },
                 actions = {
                     Box {
@@ -201,10 +190,7 @@ fun LibraryScreen(
                             }
                         }
                     }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
-                )
+                }
             )
         },
         floatingActionButton = {
@@ -217,8 +203,6 @@ fun LibraryScreen(
                     )
                 },
                 text = { Text(stringResource(R.string.import_action)) },
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
                 modifier = Modifier.testTag("import_fab")
             )
         }
@@ -228,7 +212,6 @@ fun LibraryScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
         ) {
-            // Search bar
             OutlinedTextField(
                 value = uiState.searchQuery,
                 onValueChange = viewModel::onSearchQueryChange,
@@ -253,16 +236,15 @@ fun LibraryScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(16.dp),
+                shape = MaterialTheme.shapes.medium,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp)
+                    .padding(horizontal = 16.dp, vertical = 6.dp)
                     .testTag("library_search_input")
             )
 
-            // Status filter chips
             LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 item {
@@ -270,11 +252,9 @@ fun LibraryScreen(
                         selected = uiState.selectedStatus == null,
                         onClick = { viewModel.onStatusFilterSelected(null) },
                         label = { Text(stringResource(R.string.filter_all)) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier.testTag("filter_chip_all")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag("filter_chip_all")
                     )
                 }
                 items(ReadingStatus.entries) { status ->
@@ -286,31 +266,33 @@ fun LibraryScreen(
                             )
                         },
                         label = { Text(status.displayLabel()) },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                            selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer
-                        ),
-                        modifier = Modifier.testTag("filter_chip_${status.name.lowercase()}")
+                        modifier = Modifier
+                            .defaultMinSize(minHeight = 40.dp)
+                            .testTag("filter_chip_${status.name.lowercase()}")
                     )
                 }
             }
 
             AnimatedVisibility(visible = uiState.isImporting) {
-                LinearProgressIndicator(
-                    modifier = Modifier.fillMaxWidth()
-                )
+                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             }
 
-            // Content area
             when {
                 uiState.totalCount == 0 && !uiState.isImporting -> {
-                    EmptyLibraryState(
-                        onImportClick = { showImportSheet = true },
+                    EmptyLibraryPlaceholder(
+                        title = stringResource(R.string.empty_library_title),
+                        subtitle = stringResource(R.string.empty_library_subtitle),
+                        actionLabel = stringResource(R.string.import_action),
+                        onAction = { showImportSheet = true },
                         modifier = Modifier.fillMaxSize()
                     )
                 }
                 uiState.items.isEmpty() && !uiState.isImporting -> {
-                    EmptyFilterState(modifier = Modifier.fillMaxSize())
+                    EmptyLibraryPlaceholder(
+                        title = stringResource(R.string.empty_filter_title),
+                        subtitle = stringResource(R.string.empty_filter_subtitle),
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
                 else -> {
                     LazyVerticalGrid(
@@ -318,11 +300,11 @@ fun LibraryScreen(
                         contentPadding = PaddingValues(
                             start = 16.dp,
                             end = 16.dp,
-                            top = 6.dp,
+                            top = 8.dp,
                             bottom = 96.dp
                         ),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp),
                         modifier = Modifier
                             .fillMaxSize()
                             .testTag("library_grid")
@@ -331,9 +313,18 @@ fun LibraryScreen(
                             items = uiState.items,
                             key = { it.title.id }
                         ) { item ->
+                            val paletteKey = CoverPaletteManager.localKey(item.title.id)
+                            val coverColors = uiState.coverPalettes[paletteKey]
+                            LaunchedEffect(item.title.id, item.title.coverUri, uiState.dynamicCoverColorsEnabled) {
+                                if (uiState.dynamicCoverColorsEnabled && !item.title.coverUri.isNullOrBlank()) {
+                                    viewModel.requestCoverPalette(item.title)
+                                }
+                            }
                             MangaCoverCard(
                                 item = item,
-                                onClick = { onTitleClick(item.title.id) }
+                                coverColors = if (uiState.dynamicCoverColorsEnabled) coverColors else null,
+                                onClick = { onTitleClick(item.title.id) },
+                                onLongClick = { contextItem = item }
                             )
                         }
                     }
@@ -343,103 +334,46 @@ fun LibraryScreen(
     }
 
     if (showImportSheet) {
-        ModalBottomSheet(
-            onDismissRequest = { showImportSheet = false },
-            containerColor = MaterialTheme.colorScheme.surface
-        ) {
+        ModalBottomSheet(onDismissRequest = { showImportSheet = false }) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 20.dp, vertical = 8.dp)
-                    .padding(bottom = 28.dp)
+                    .padding(horizontal = 20.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
                     text = stringResource(R.string.import_sheet_title),
-                    style = MaterialTheme.typography.titleLarge,
-                    modifier = Modifier.padding(bottom = 12.dp)
+                    style = MaterialTheme.typography.titleLarge
                 )
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            showImportSheet = false
-                            archivePickerLauncher.launch(
-                                arrayOf(
-                                    "application/zip",
-                                    "application/x-cbz",
-                                    "application/vnd.comicbook+zip",
-                                    "application/octet-stream",
-                                    "*/*"
-                                )
+                ImportSourceOptionCard(
+                    icon = Icons.Filled.Archive,
+                    title = stringResource(R.string.import_cbz_zip),
+                    subtitle = stringResource(R.string.import_cbz_zip_desc),
+                    onClick = {
+                        showImportSheet = false
+                        archivePickerLauncher.launch(
+                            arrayOf(
+                                "application/zip",
+                                "application/x-cbz",
+                                "application/vnd.comicbook+zip",
+                                "application/octet-stream",
+                                "*/*"
                             )
-                        }
-                        .testTag("import_cbz_option")
-                ) {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.import_cbz_zip),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                text = stringResource(R.string.import_cbz_zip_desc),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                imageVector = Icons.Filled.Archive,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(10.dp))
-
-                Surface(
-                    shape = RoundedCornerShape(16.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainer,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .clickable {
-                            showImportSheet = false
-                            folderPickerLauncher.launch(null)
-                        }
-                        .testTag("import_folder_option")
-                ) {
-                    ListItem(
-                        headlineContent = {
-                            Text(
-                                text = stringResource(R.string.import_folder),
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                        },
-                        supportingContent = {
-                            Text(
-                                text = stringResource(R.string.import_folder_desc),
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        },
-                        leadingContent = {
-                            Icon(
-                                imageVector = Icons.Filled.CreateNewFolder,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary
-                            )
-                        },
-                        colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-                    )
-                }
+                        )
+                    },
+                    testTag = "import_cbz_option"
+                )
+                ImportSourceOptionCard(
+                    icon = Icons.Filled.CreateNewFolder,
+                    title = stringResource(R.string.import_folder),
+                    subtitle = stringResource(R.string.import_folder_desc),
+                    onClick = {
+                        showImportSheet = false
+                        folderPickerLauncher.launch(null)
+                    },
+                    testTag = "import_folder_option"
+                )
+                Spacer(modifier = Modifier.height(16.dp))
             }
         }
     }
@@ -454,33 +388,139 @@ fun LibraryScreen(
             onConfirmExistingTitle = viewModel::confirmImportExistingTitle
         )
     }
+
+    contextItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = { contextItem = null },
+            title = {
+                Text(
+                    text = item.title.title,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.context_change_status),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    ReadingStatus.entries.forEach { status ->
+                        FilterChip(
+                            selected = item.title.status == status,
+                            onClick = {
+                                viewModel.updateTitleStatus(item.title.id, status)
+                                contextItem = null
+                            },
+                            label = { Text(status.displayLabel()) },
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    Spacer(modifier = Modifier.height(4.dp))
+                    Button(
+                        onClick = {
+                            contextItem = null
+                            deleteConfirmItem = item
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.error,
+                            contentColor = MaterialTheme.colorScheme.onError
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(stringResource(R.string.context_delete_title))
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { contextItem = null }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
+
+    deleteConfirmItem?.let { item ->
+        AlertDialog(
+            onDismissRequest = { deleteConfirmItem = null },
+            title = { Text(stringResource(R.string.delete_title_confirm_title)) },
+            text = {
+                Text(stringResource(R.string.delete_title_confirm_body, item.title.title))
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        viewModel.deleteTitle(item.title.id)
+                        deleteConfirmItem = null
+                    },
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = MaterialTheme.colorScheme.error,
+                        contentColor = MaterialTheme.colorScheme.onError
+                    )
+                ) {
+                    Text(stringResource(R.string.btn_delete))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteConfirmItem = null }) {
+                    Text(stringResource(R.string.btn_cancel))
+                }
+            }
+        )
+    }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun MangaCoverCard(
     item: MangaTitleWithChapters,
-    onClick: () -> Unit
+    coverColors: CoverColors?,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val context = LocalContext.current
     val title = item.title
-    val statusColor = title.status.accentColor()
+    val readCount = item.chapters.count { it.isRead }
+    val totalChapters = item.chapters.size
+
+    val targetBorderColor = when {
+        coverColors == null -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+        coverColors.mutedArgb != null -> Color(coverColors.mutedArgb)
+        coverColors.dominantArgb != null -> Color(coverColors.dominantArgb)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f)
+    }
+    val animatedBorderColor by animateColorAsState(
+        targetValue = targetBorderColor,
+        animationSpec = tween(durationMillis = 400),
+        label = "libraryCardBorder"
+    )
+    val hasDynamicTint = coverColors != null && (coverColors.mutedArgb != null || coverColors.dominantArgb != null)
 
     Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
         modifier = Modifier
             .fillMaxWidth()
-            .testTag("manga_card_${title.id}")
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .testTag("manga_card_${title.id}"),
+        shape = MaterialTheme.shapes.medium,
+        border = BorderStroke(
+            width = if (hasDynamicTint) 1.5.dp else 1.dp,
+            color = animatedBorderColor
+        ),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        )
     ) {
-        Column {
+        Column(modifier = Modifier.fillMaxWidth()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(0.72f)
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .aspectRatio(0.70f)
+                    .background(MaterialTheme.colorScheme.surfaceContainerHigh),
+                contentAlignment = Alignment.Center
             ) {
                 if (!title.coverUri.isNullOrBlank()) {
                     AsyncImage(
@@ -497,13 +537,11 @@ private fun MangaCoverCard(
                         imageVector = Icons.Outlined.MenuBook,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier
-                            .size(40.dp)
-                            .align(Alignment.Center)
+                        modifier = Modifier.size(36.dp)
                     )
                 }
 
-                // Bottom readability scrim
+                // Bottom gradient scrim on cover for badge readability
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -511,21 +549,18 @@ private fun MangaCoverCard(
                         .align(Alignment.BottomCenter)
                         .background(
                             Brush.verticalGradient(
-                                colors = listOf(
-                                    Color.Transparent,
-                                    Color.Black.copy(alpha = 0.72f)
-                                )
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.72f))
                             )
                         )
                 )
 
-                // Status badge
+                // Status badge top-start
                 Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.Black.copy(alpha = 0.68f),
                     modifier = Modifier
                         .align(Alignment.TopStart)
-                        .padding(8.dp)
+                        .padding(6.dp)
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
@@ -533,29 +568,34 @@ private fun MangaCoverCard(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(statusColor)
+                                .size(7.dp)
+                                .clip(RoundedCornerShape(50))
+                                .background(title.status.accentColor())
                         )
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = title.status.displayLabel(),
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White
+                            color = Color.White,
+                            maxLines = 1
                         )
                     }
                 }
 
-                // Chapter count badge
+                // Chapters count badge bottom-end
                 Surface(
+                    color = Color.Black.copy(alpha = 0.72f),
                     shape = RoundedCornerShape(8.dp),
-                    color = Color.Black.copy(alpha = 0.68f),
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
-                        .padding(8.dp)
+                        .padding(6.dp)
                 ) {
                     Text(
-                        text = stringResource(R.string.chapters_count_fmt, item.chapters.size),
+                        text = if (readCount > 0) {
+                            "$readCount/$totalChapters"
+                        } else {
+                            stringResource(R.string.chapters_count_fmt, totalChapters)
+                        },
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
@@ -563,23 +603,38 @@ private fun MangaCoverCard(
                 }
             }
 
+            // Thin dynamic accent strip along cover bottom edge
+            if (hasDynamicTint) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(3.dp)
+                        .background(animatedBorderColor)
+                )
+            }
+
             Text(
                 text = title.title,
-                style = MaterialTheme.typography.titleMedium,
+                style = MaterialTheme.typography.titleSmall,
+                color = MaterialTheme.colorScheme.onSurface,
                 maxLines = 2,
+                minLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 10.dp, vertical = 10.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp)
             )
         }
     }
 }
 
 @Composable
-private fun EmptyLibraryState(
-    onImportClick: () -> Unit,
-    modifier: Modifier = Modifier
+private fun EmptyLibraryPlaceholder(
+    title: String,
+    subtitle: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
 ) {
     Column(
         modifier = modifier.padding(32.dp),
@@ -588,75 +643,95 @@ private fun EmptyLibraryState(
     ) {
         Image(
             painter = painterResource(id = R.drawable.img_empty_library_1796576341446),
-            contentDescription = stringResource(R.string.empty_library_title),
+            contentDescription = null,
             contentScale = ContentScale.Crop,
             modifier = Modifier
-                .size(180.dp)
-                .clip(RoundedCornerShape(24.dp))
+                .size(164.dp)
+                .clip(MaterialTheme.shapes.large)
         )
-        Spacer(modifier = Modifier.height(20.dp))
+        Spacer(modifier = Modifier.height(18.dp))
         Text(
-            text = stringResource(R.string.empty_library_title),
-            style = MaterialTheme.typography.headlineSmall,
+            text = title,
+            style = MaterialTheme.typography.titleLarge,
             textAlign = TextAlign.Center
         )
         Spacer(modifier = Modifier.height(8.dp))
         Text(
-            text = stringResource(R.string.empty_library_subtitle),
+            text = subtitle,
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center
         )
-        Spacer(modifier = Modifier.height(20.dp))
-        Button(
-            onClick = onImportClick,
-            modifier = Modifier.testTag("empty_import_button")
-        ) {
-            Icon(
-                imageVector = Icons.Filled.FolderOpen,
-                contentDescription = null,
-                modifier = Modifier.size(18.dp)
-            )
-            Spacer(modifier = Modifier.width(8.dp))
-            Text(stringResource(R.string.import_action))
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(18.dp))
+            Button(
+                onClick = onAction,
+                modifier = Modifier
+                    .defaultMinSize(minHeight = 48.dp)
+                    .testTag("empty_import_button")
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(actionLabel)
+            }
         }
     }
 }
 
 @Composable
-private fun EmptyFilterState(modifier: Modifier = Modifier) {
-    Column(
-        modifier = modifier.padding(32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+private fun ImportSourceOptionCard(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit,
+    testTag: String
+) {
+    Card(
+        onClick = onClick,
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+        ),
+        shape = MaterialTheme.shapes.medium,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag)
     ) {
-        Icon(
-            imageVector = Icons.Filled.Search,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.size(48.dp)
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        Text(
-            text = stringResource(R.string.empty_filter_title),
-            style = MaterialTheme.typography.titleLarge,
-            textAlign = TextAlign.Center
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        Text(
-            text = stringResource(R.string.empty_filter_subtitle),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = TextAlign.Center
-        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp)
+            )
+            Spacer(modifier = Modifier.width(14.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Text(
+                    text = subtitle,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ImportOptionsDialog(
     imported: ImportedChapterData,
-    existingTitles: List<com.example.data.local.MangaTitleEntity>,
+    existingTitles: List<MangaTitleEntity>,
     onDismiss: () -> Unit,
     onConfirmNewTitle: (String, String, String, ReadingStatus, String) -> Unit,
     onConfirmExistingTitle: (Long, String) -> Unit
@@ -692,29 +767,22 @@ private fun ImportOptionsDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 if (existingTitles.isNotEmpty()) {
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SegmentedButton(
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
                             selected = !addToExisting,
                             onClick = { addToExisting = false },
-                            shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.import_mode_new_title),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                        SegmentedButton(
+                            label = { Text(stringResource(R.string.import_mode_new_title)) },
+                            modifier = Modifier.weight(1f)
+                        )
+                        FilterChip(
                             selected = addToExisting,
                             onClick = { addToExisting = true },
-                            shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2)
-                        ) {
-                            Text(
-                                text = stringResource(R.string.import_mode_existing_title),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
+                            label = { Text(stringResource(R.string.import_mode_existing_title)) },
+                            modifier = Modifier.weight(1f)
+                        )
                     }
                 }
 
@@ -755,7 +823,8 @@ private fun ImportOptionsDialog(
 
                     Text(
                         text = stringResource(R.string.field_status),
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Row(
                         modifier = Modifier.horizontalScroll(rememberScrollState()),
@@ -779,7 +848,8 @@ private fun ImportOptionsDialog(
                     )
                     Text(
                         text = stringResource(R.string.select_existing_title),
-                        style = MaterialTheme.typography.labelLarge
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
                     )
                     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         existingTitles.forEach { titleEntity ->
@@ -787,9 +857,9 @@ private fun ImportOptionsDialog(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(MaterialTheme.shapes.small)
                                     .clickable { selectedTitleId = titleEntity.id }
-                                    .padding(vertical = 4.dp, horizontal = 4.dp)
+                                    .padding(vertical = 4.dp, horizontal = 6.dp)
                             ) {
                                 RadioButton(
                                     selected = selectedTitleId == titleEntity.id,

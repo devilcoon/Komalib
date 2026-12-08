@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.stringResource
 import com.example.R
+import com.example.data.model.AppThemeMode
 import com.example.data.model.ReadingStatus
 import com.example.data.model.SortOption
 import com.example.ui.theme.StatusCompletedColor
@@ -32,4 +33,11 @@ fun SortOption.displayLabel(): String = when (this) {
     SortOption.DATE_ADDED_ASC -> stringResource(R.string.sort_date_asc)
     SortOption.TITLE_ASC -> stringResource(R.string.sort_title_asc)
     SortOption.TITLE_DESC -> stringResource(R.string.sort_title_desc)
+}
+
+@Composable
+fun AppThemeMode.displayLabel(): String = when (this) {
+    AppThemeMode.DARK -> stringResource(R.string.theme_dark)
+    AppThemeMode.LIGHT -> stringResource(R.string.theme_light)
+    AppThemeMode.SYSTEM -> stringResource(R.string.theme_system)
 }

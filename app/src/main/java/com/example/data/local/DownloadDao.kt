@@ -39,4 +39,7 @@ interface DownloadDao {
 
     @Query("DELETE FROM download_tasks WHERE status IN ('COMPLETED', 'CANCELLED')")
     suspend fun clearFinishedTasks()
+
+    @Query("DELETE FROM download_tasks WHERE sourceId = :sourceId AND chapterUrl = :chapterUrl")
+    suspend fun deleteTasksForChapter(sourceId: String, chapterUrl: String)
 }

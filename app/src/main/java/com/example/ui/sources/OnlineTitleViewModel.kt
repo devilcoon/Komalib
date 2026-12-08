@@ -1,5 +1,7 @@
 package com.example.ui.sources
 
+import android.graphics.Bitmap
+import android.os.Build
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -10,6 +12,9 @@ import com.example.data.network.ChapterNotFoundException
 import com.example.data.network.NetworkClient
 import com.example.data.network.toReadableSourceError
 import com.example.data.network.webViewRecoveryUrl
+import com.example.data.palette.CoverColors
+import com.example.data.palette.CoverPaletteManager
+import com.example.data.preferences.SettingsRepository
 import com.example.data.repository.MangaRepository
 import com.example.data.sources.MangaSource
 import com.example.data.sources.OnlineReaderSeed
@@ -44,6 +49,10 @@ data class OnlineTitleUiState(
     val progressByChapterUrl: Map<String, OnlineChapterProgressEntity> = emptyMap(),
     val tasksByChapterUrl: Map<String, DownloadTaskEntity> = emptyMap(),
     val allTasks: List<DownloadTaskEntity> = emptyList(),
+    val coverColors: CoverColors? = null,
+    val blurredCoverBitmap: Bitmap? = null,
+    val dynamicCoverColorsEnabled: Boolean = true,
+    val blurredCoverBackgroundEnabled: Boolean = true,
     val isLoading: Boolean = true,
     val openingChapterUrl: String? = null,
     val chapterReadError: ChapterReadErrorState? = null,
@@ -58,10 +67,13 @@ class OnlineTitleViewModel(
     private val mangaRepository: MangaRepository,
     private val downloadManager: DownloadManager,
     private val networkClient: NetworkClient,
-    private val onlineReaderSessionCache: OnlineReaderSessionCache
+    private val onlineReaderSessionCache: OnlineReaderSessionCache,
+    private val settingsRepository: SettingsRepository,
+    private val coverPaletteManager: CoverPaletteManager
 ) : ViewModel() {
 
     private val source: MangaSource? = sourceRegistry.getById(sourceId)
+    private val paletteKey = CoverPaletteManager.onlineKey(sourceId, titleUrl)
 
     private val detailsState = MutableStateFlow<SourceMangaDetails?>(null)
     private val chaptersState = MutableStateFlow<List<SourceChapter>>(emptyList())
@@ -70,6 +82,7 @@ class OnlineTitleViewModel(
     private val errorWebViewUrlState = MutableStateFlow<String?>(null)
     private val openingChapterUrlState = MutableStateFlow<String?>(null)
     private val chapterReadErrorState = MutableStateFlow<ChapterReadErrorState?>(null)
+    private val blurredBitmapState = MutableStateFlow<Bitmap?>(null)
 
     private val _events = MutableSharedFlow<String>()
     val events = _events.asSharedFlow()
@@ -99,12 +112,26 @@ class OnlineTitleViewModel(
         )
     }
 
+    private val appearanceFlow = combine(
+        settingsRepository.settingsFlow,
+        coverPaletteManager.palettesFlow,
+        blurredBitmapState
+    ) { settings, palettes, blurredBmp ->
+        AppearanceState(
+            dynamicCoverColorsEnabled = settings.dynamicCoverColorsEnabled,
+            blurredCoverBackgroundEnabled = settings.blurredCoverBackgroundEnabled,
+            coverColors = palettes[paletteKey],
+            blurredCoverBitmap = blurredBmp
+        )
+    }
+
     val uiState: StateFlow<OnlineTitleUiState> = combine(
         coreFlow,
         progressAndTasksFlow,
         openingChapterUrlState,
-        chapterReadErrorState
-    ) { core, localData, openingUrl, readError ->
+        chapterReadErrorState,
+        appearanceFlow
+    ) { core, localData, openingUrl, readError, appearance ->
         OnlineTitleUiState(
             sourceName = source?.name ?: sourceId,
             details = core.details,
@@ -115,6 +142,10 @@ class OnlineTitleViewModel(
             progressByChapterUrl = localData.progressByUrl,
             tasksByChapterUrl = localData.tasksByUrl,
             allTasks = localData.allTasks,
+            coverColors = appearance.coverColors,
+            blurredCoverBitmap = appearance.blurredCoverBitmap,
+            dynamicCoverColorsEnabled = appearance.dynamicCoverColorsEnabled,
+            blurredCoverBackgroundEnabled = appearance.blurredCoverBackgroundEnabled,
             isLoading = core.isLoading,
             openingChapterUrl = openingUrl,
             chapterReadError = readError,
@@ -153,6 +184,19 @@ class OnlineTitleViewModel(
                 detailsState.value = details
                 chaptersState.value = chapters
                 loadingState.value = false
+                if (!details.coverUrl.isNullOrBlank()) {
+                    coverPaletteManager.requestExtraction(
+                        titleKey = paletteKey,
+                        coverUri = details.coverUrl,
+                        sourceBaseUrl = activeSource.baseUrl
+                    )
+                    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+                        blurredBitmapState.value = coverPaletteManager.getOrCreateBlurredBackdrop(
+                            coverUri = details.coverUrl,
+                            sourceBaseUrl = activeSource.baseUrl
+                        )
+                    }
+                }
                 runCatching {
                     mangaRepository.ensureOnlineTitleVisited(
                         sourceId = sourceId,
@@ -249,6 +293,7 @@ class OnlineTitleViewModel(
 
     fun addToLibrary() {
         val details = detailsState.value ?: return
+        val chapters = chaptersState.value
         viewModelScope.launch {
             runCatching {
                 mangaRepository.ensureOnlineTitleInLibrary(
@@ -257,7 +302,8 @@ class OnlineTitleViewModel(
                     titleName = details.title,
                     description = details.description,
                     genres = details.genres.joinToString(", "),
-                    coverUrl = details.coverUrl
+                    coverUrl = details.coverUrl,
+                    chapters = chapters
                 )
             }.onSuccess {
                 _events.emit("Тайтл добавлен в библиотеку")
@@ -318,6 +364,13 @@ class OnlineTitleViewModel(
         val allTasks: List<DownloadTaskEntity>
     )
 
+    private data class AppearanceState(
+        val dynamicCoverColorsEnabled: Boolean,
+        val blurredCoverBackgroundEnabled: Boolean,
+        val coverColors: CoverColors?,
+        val blurredCoverBitmap: Bitmap?
+    )
+
     class Factory(
         private val sourceId: String,
         private val titleUrl: String,
@@ -325,7 +378,9 @@ class OnlineTitleViewModel(
         private val mangaRepository: MangaRepository,
         private val downloadManager: DownloadManager,
         private val networkClient: NetworkClient,
-        private val onlineReaderSessionCache: OnlineReaderSessionCache
+        private val onlineReaderSessionCache: OnlineReaderSessionCache,
+        private val settingsRepository: SettingsRepository,
+        private val coverPaletteManager: CoverPaletteManager
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
@@ -336,7 +391,9 @@ class OnlineTitleViewModel(
                 mangaRepository = mangaRepository,
                 downloadManager = downloadManager,
                 networkClient = networkClient,
-                onlineReaderSessionCache = onlineReaderSessionCache
+                onlineReaderSessionCache = onlineReaderSessionCache,
+                settingsRepository = settingsRepository,
+                coverPaletteManager = coverPaletteManager
             ) as T
         }
     }

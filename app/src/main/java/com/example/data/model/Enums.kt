@@ -32,7 +32,8 @@ enum class AppThemeMode {
 
 enum class ChapterSourceType {
     ARCHIVE,
-    FOLDER
+    FOLDER,
+    ONLINE
 }
 
 enum class DownloadStatus {
